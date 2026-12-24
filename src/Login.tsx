@@ -21,6 +21,7 @@ export default function Login() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
+  const [cadastroConcluido, setCadastroConcluido] = useState(false)
 
   function mudarModo(novoModo: Modo) {
     setModo(novoModo)
@@ -142,11 +143,9 @@ export default function Login() {
         throw new Error('Não foi possível criar sua conta.')
       }
 
-      setSucesso(
-        'Cadastro solicitado! Verifique seu e-mail para confirmar a conta.'
-      )
       setSenha('')
       setConfirmarSenha('')
+      setCadastroConcluido(true)
     } catch (error) {
       setErro(
         error instanceof Error
@@ -184,6 +183,93 @@ export default function Login() {
     }
   }
 
+  if (cadastroConcluido) {
+  return (
+    <div className="sd-login-page">
+
+      <header className="sd-login-header">
+        <a href="/" className="sd-logo">
+          <span className="sd-logo-icon">✳</span>
+          Smart<span>Diet</span>
+        </a>
+
+        <a href="/" className="sd-back-link">
+          Voltar ao site
+        </a>
+      </header>
+
+      <main className="sd-login-main">
+
+        <section
+          className="sd-login-card"
+          style={{ textAlign: 'center' }}
+        >
+
+          <div
+            style={{
+              width: 70,
+              height: 70,
+              borderRadius: '50%',
+              background: '#e5f8ef',
+              color: '#159b78',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 36,
+              margin: '0 auto 25px'
+            }}
+          >
+            ✓
+          </div>
+
+          <h2>Cadastro realizado!</h2>
+
+          <p className="sd-card-description">
+            Sua conta na SmartDiet foi criada.
+          </p>
+
+          <div className="sd-message sd-success">
+            Enviamos um e-mail de confirmação para:
+            <br />
+            <strong>{email}</strong>
+          </div>
+
+          <p
+            style={{
+              color: '#78898e',
+              fontSize: 14,
+              lineHeight: '24px',
+              marginBottom: 25
+            }}
+          >
+            Confirme seu endereço de e-mail para
+            ativar sua conta.
+            <br />
+            Depois, retorne à SmartDiet para fazer login.
+          </p>
+
+          <button
+            type="button"
+            className="sd-submit-button"
+            onClick={() => {
+              setCadastroConcluido(false)
+              mudarModo('login')
+            }}
+          >
+            Ir para o login
+          </button>
+
+        </section>
+
+        <footer className="sd-login-footer">
+          © 2026 SmartDiet.
+          Plataforma em desenvolvimento.
+        </footer>
+
+      </main>
+    </div>
+  )
+}
   return (
     <div className="sd-login-page">
       <header className="sd-login-header">
