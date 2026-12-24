@@ -102,6 +102,36 @@ a { text-decoration: none; color: inherit; }
   color: #18332d;
 }
 
+/* BOTÃO DE LOGIN */
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-nav-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #123f32;
+  color: #ffffff;
+  padding: 13px 24px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.login-nav-button:hover {
+  background: #0b2e24;
+}
+
+.mobile-login-link {
+  display: none;
+}
+
 /* HERO */
 
 .hero {
@@ -715,7 +745,10 @@ a { text-decoration: none; color: inherit; }
     grid-template-columns: 1fr;
   }
 
-  .nav-cta { display: none; }
+  .nav-actions {
+    display: none;
+  }
+
   .menu-toggle { display: block; margin-left: auto; }
   .nav { position: relative; }
 
@@ -734,6 +767,13 @@ a { text-decoration: none; color: inherit; }
   }
 
   .nav-links.open { display: flex; }
+
+  .mobile-login-link {
+    display: block;
+    color: #159b74;
+    font-weight: 800;
+  }
+
   .footer-content { flex-direction: column; text-align: center; }
 }
 

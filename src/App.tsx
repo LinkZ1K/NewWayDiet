@@ -156,11 +156,25 @@ function App() {
             <a href="#visao" onClick={() => setMenuOpen(false)}>
               Nossa visão
             </a>
+
+            <a
+              href="/login"
+              className="mobile-login-link"
+              onClick={() => setMenuOpen(false)}
+            >
+              Entrar
+            </a>
           </nav>
 
-          <a className="nav-cta" href="#funcionalidades">
-            Conhecer a plataforma
-          </a>
+          <div className="nav-actions">
+            <a className="nav-cta" href="#funcionalidades">
+              Conhecer a plataforma
+            </a>
+
+            <a className="login-nav-button" href="/login">
+              Entrar
+            </a>
+          </div>
         </div>
       </header>
 
