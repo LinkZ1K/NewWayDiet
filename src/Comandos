@@ -1,0 +1,17 @@
+1. Adicionar os arquivos:
+git add .
+
+2. Registrar as alterações:
+git commit -m "Adicionar pagina de login SmartDiet"
+
+3. Enviar para o GitHub:
+git push origin main
+
+4.Iniciar o servidor
+npm run dev -- --host 0.0.0.0
+DB
+EuAmoPãodeQueijoem2029
+meu user
+,+dNeMwDJn93Ns&
+
+npm run build
