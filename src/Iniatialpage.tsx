@@ -3,12 +3,14 @@ import type { User } from '@supabase/supabase-js'
 import { supabase } from './Lib/supabase'
 import './Iniatialpage.css'
 
+
 type MenuName =
   | 'consultorio'
   | 'ciencia'
   | 'tecnologia'
   | 'gestao'
   | 'ferramentas'
+
 
 const menus: Record<MenuName, string[]> = {
   consultorio: [
@@ -46,6 +48,7 @@ const menus: Record<MenuName, string[]> = {
   ]
 }
 
+
 const menuLabels: Record<MenuName, string> = {
   consultorio: 'Consultório',
   ciencia: 'Ciência',
@@ -53,6 +56,9 @@ const menuLabels: Record<MenuName, string> = {
   gestao: 'Gestão',
   ferramentas: 'Ferramentas'
 }
+
+
+// ICONE DO MERCADO
 
 function CartIcon() {
   return (
@@ -74,6 +80,48 @@ function CartIcon() {
   )
 }
 
+
+// RECUPERAR NOME E SOBRENOME DO CADASTRO
+
+function obterNomeUsuario(usuario: User | null): string {
+  if (!usuario) {
+    return 'Usuário'
+  }
+
+  const metadata = usuario.user_metadata || {}
+
+  const nome = String(
+    metadata.nome ??
+    metadata.first_name ??
+    ''
+  ).trim()
+
+  const sobrenome = String(
+    metadata.sobrenome ??
+    metadata.last_name ??
+    ''
+  ).trim()
+
+  const nomeCompleto = [nome, sobrenome]
+    .filter(Boolean)
+    .join(' ')
+
+  if (nomeCompleto) {
+    return nomeCompleto
+  }
+
+  const nomeAlternativo = String(
+    metadata.full_name ??
+    metadata.name ??
+    ''
+  ).trim()
+
+  return nomeAlternativo || 'Usuário'
+}
+
+
+// PAGINA INICIAL
+
 function Iniatialpage() {
   const [usuario, setUsuario] = useState<User | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -81,7 +129,17 @@ function Iniatialpage() {
   const [menuAberto, setMenuAberto] = useState<MenuName | null>(null)
   const [aviso, setAviso] = useState('')
 
+
   const menuRef = useRef<HTMLElement | null>(null)
+
+
+  // NOME DO USUARIO AUTENTICADO
+
+  const nomeExibicao = obterNomeUsuario(usuario)
+
+  const inicialUsuario =
+    nomeExibicao.charAt(0).toUpperCase() || 'S'
+
 
   // VERIFICAR AUTENTICAÇÃO
 
@@ -118,6 +176,7 @@ function Iniatialpage() {
     }
   }, [])
 
+
   // FECHAR DROPDOWN AO CLICAR FORA
 
   useEffect(() => {
@@ -148,6 +207,7 @@ function Iniatialpage() {
     }
   }, [])
 
+
   // ENCERRAR SESSÃO
 
   async function sair() {
@@ -173,12 +233,14 @@ function Iniatialpage() {
     }
   }
 
+
   // FUNCIONALIDADES FUTURAS
 
   function informarEmDesenvolvimento(nome: string) {
     setMenuAberto(null)
     setAviso(`${nome}: funcionalidade em desenvolvimento.`)
   }
+
 
   // ABRIR OU FECHAR MENU
 
@@ -190,6 +252,7 @@ function Iniatialpage() {
     )
   }
 
+
   if (carregando) {
     return (
       <div className="initial-loading">
@@ -198,13 +261,16 @@ function Iniatialpage() {
     )
   }
 
+
   return (
     <div className="initial-page">
+
 
       {/* CABEÇALHO */}
 
       <header className="initial-header">
         <div className="initial-nav">
+
 
           {/* LOGOTIPO */}
 
@@ -216,6 +282,7 @@ function Iniatialpage() {
             <span className="initial-logo-symbol">✳</span>
             Smart<span className="initial-logo-accent">Diet</span>
           </a>
+
 
           {/* MENU PRINCIPAL */}
 
@@ -271,6 +338,7 @@ function Iniatialpage() {
 
             ))}
 
+
             {/* MERCADO */}
 
             <button
@@ -287,15 +355,17 @@ function Iniatialpage() {
 
           </nav>
 
+
           {/* PERFIL */}
 
           <div className="initial-profile">
 
             <span
               className="initial-avatar"
-              title={usuario?.email || 'Usuário'}
+              title={nomeExibicao}
+              aria-label={`Usuário: ${nomeExibicao}`}
             >
-              {usuario?.email?.charAt(0).toUpperCase() || 'S'}
+              {inicialUsuario}
             </span>
 
             <button
@@ -312,9 +382,11 @@ function Iniatialpage() {
         </div>
       </header>
 
+
       {/* CONTEÚDO PRINCIPAL */}
 
       <main className="initial-content">
+
 
         {/* AVISOS */}
 
@@ -335,6 +407,7 @@ function Iniatialpage() {
           </div>
         )}
 
+
         {/* BOAS-VINDAS */}
 
         <section className="initial-welcome">
@@ -347,8 +420,10 @@ function Iniatialpage() {
 
             <h1>Bem-vindo à SmartDiet</h1>
 
+            {/* NOME DO USUARIO CADASTRADO */}
+
             <p className="initial-user-email">
-              {usuario?.email}
+              {nomeExibicao}
             </p>
 
             <p>
@@ -363,6 +438,7 @@ function Iniatialpage() {
           </span>
 
         </section>
+
 
         {/* INDICADORES */}
 
@@ -393,6 +469,7 @@ function Iniatialpage() {
           </div>
 
         </section>
+
 
         {/* PACIENTES E PLANNER */}
 
@@ -426,6 +503,7 @@ function Iniatialpage() {
 
           </article>
 
+
           <article className="initial-card">
 
             <div className="initial-card-heading">
@@ -455,6 +533,7 @@ function Iniatialpage() {
           </article>
 
         </section>
+
 
         {/* CIÊNCIA E FINANCEIRO */}
 
@@ -490,6 +569,7 @@ function Iniatialpage() {
 
           </article>
 
+
           <article className="initial-card">
 
             <div className="initial-card-heading">
@@ -522,6 +602,7 @@ function Iniatialpage() {
 
       </main>
 
+
       {/* RODAPÉ */}
 
       <footer className="initial-footer">
@@ -532,5 +613,6 @@ function Iniatialpage() {
     </div>
   )
 }
+
 
 export default Iniatialpage

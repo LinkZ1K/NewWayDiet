@@ -1,3 +1,9 @@
+/* =========================================
+   SMARTDIET - LOGIN E CADASTRO
+   ========================================= */
+
+/* CONFIGURACOES GERAIS */
+
 * {
   box-sizing: border-box;
 }
@@ -6,6 +12,8 @@ body {
   margin: 0;
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* PAGINA */
 
 .sd-login-page {
   min-height: 100vh;
@@ -17,6 +25,8 @@ body {
   color: #092e35;
 }
 
+/* CABECALHO */
+
 .sd-login-header {
   height: 105px;
   max-width: 1160px;
@@ -26,6 +36,8 @@ body {
   justify-content: space-between;
   align-items: flex-start;
 }
+
+/* LOGOTIPO */
 
 .sd-logo {
   text-decoration: none;
@@ -45,6 +57,8 @@ body {
   font-weight: 400;
 }
 
+/* VOLTAR AO SITE */
+
 .sd-back-link {
   color: #009b78;
   font-size: 14px;
@@ -57,12 +71,16 @@ body {
   text-decoration: underline;
 }
 
+/* CONTEUDO PRINCIPAL */
+
 .sd-login-main {
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 52px 20px 60px;
 }
+
+/* APRESENTACAO */
 
 .sd-login-intro {
   text-align: center;
@@ -95,6 +113,8 @@ body {
   margin: 0 auto;
 }
 
+/* CARTAO DO FORMULARIO */
+
 .sd-login-card {
   width: 100%;
   max-width: 450px;
@@ -117,6 +137,8 @@ body {
   color: #78898e;
   margin-bottom: 28px;
 }
+
+/* SELECAO DE PERFIL */
 
 .sd-profile-section {
   margin-bottom: 24px;
@@ -167,6 +189,8 @@ body {
   font-size: 22px;
 }
 
+/* CAMPOS DO FORMULARIO */
+
 .sd-form-group {
   margin-bottom: 22px;
 }
@@ -193,6 +217,55 @@ body {
   color: #8b9a9d;
 }
 
+/* NOME E SOBRENOME */
+
+.sd-name-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.sd-name-grid .sd-form-group {
+  min-width: 0;
+}
+
+/* CAMPO DE SELECAO DE SEXO */
+
+.sd-form-group .sd-select {
+  width: 100%;
+  height: 49px;
+  border: 1px solid #d5e5db;
+  border-radius: 9px;
+  background: #f8fbf9;
+  padding: 0 15px;
+  font-size: 14px;
+  color: #092e35;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.sd-form-group .sd-select:focus {
+  border-color: #159b78;
+  box-shadow: 0 0 0 3px rgba(21, 155, 120, 0.1);
+}
+
+.sd-form-group .sd-select:invalid {
+  color: #8b9a9d;
+}
+
+/* CAMPOS DE CPF, TELEFONE E CRN */
+
+.sd-form-group input[inputmode="numeric"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-form-group input[type="tel"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* CAMPO DE SENHA */
+
 .sd-password-field {
   position: relative;
 }
@@ -213,6 +286,12 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+
+.sd-show-password:hover {
+  color: #087c60;
+}
+
+/* OPCOES DO LOGIN */
 
 .sd-login-extras {
   display: flex;
@@ -242,6 +321,8 @@ body {
   text-decoration: underline;
 }
 
+/* BOTAO PRINCIPAL */
+
 .sd-submit-button {
   width: 100%;
   min-height: 52px;
@@ -264,6 +345,8 @@ body {
   cursor: not-allowed;
 }
 
+/* RODAPE DO FORMULARIO */
+
 .sd-form-footer {
   text-align: center;
   margin-top: 25px;
@@ -282,6 +365,8 @@ body {
   margin: 10px auto 0;
   font-size: 13px;
 }
+
+/* MENSAGENS */
 
 .sd-message {
   padding: 13px;
@@ -303,6 +388,8 @@ body {
   border: 1px solid #bcebd4;
 }
 
+/* RODAPE DA PAGINA */
+
 .sd-login-footer {
   text-align: center;
   color: #8b9d9d;
@@ -310,7 +397,20 @@ body {
   margin-top: 36px;
 }
 
+/* ACESSIBILIDADE */
+
+.sd-login-page button:focus-visible,
+.sd-login-page a:focus-visible,
+.sd-login-page input:focus-visible,
+.sd-login-page select:focus-visible {
+  outline: 2px solid #159b78;
+  outline-offset: 3px;
+}
+
+/* RESPONSIVIDADE */
+
 @media (max-width: 600px) {
+
   .sd-login-header {
     height: 80px;
     padding: 25px 20px;
@@ -339,5 +439,22 @@ body {
 
   .sd-profile-option {
     font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+
+  .sd-name-grid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .sd-login-extras {
+    gap: 12px;
+  }
+
+  .sd-login-header {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }
