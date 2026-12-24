@@ -179,7 +179,7 @@ export default function Login() {
 
       const { data: cadastro, error: perfilErro } =
         await supabase
-          .from('perfis')
+          .from('PerfisCadastrados')
           .select('tipo')
           .eq('id', data.user.id)
           .maybeSingle()

@@ -1,8 +1,59 @@
-import { useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState
+} from 'react'
+
 import type { User } from '@supabase/supabase-js'
+
 import { supabase } from './Lib/supabase'
+
+import Indicadores from './components/dashboard/Indicadores'
+
 import './Iniatialpage.css'
 
+// ==========================================
+// CARREGAMENTO DINAMICO DOS COMPONENTES
+// ==========================================
+
+const CadastroPaciente = lazy(
+  () => import('./components/pacientes/CadastroPaciente')
+)
+
+const CalendarioPlanner = lazy(
+  () => import('./components/dashboard/CalendarioPlanner')
+)
+
+const ListaPacientes = lazy(
+  () => import('./components/pacientes/ListaPacientes')
+)
+
+// ==========================================
+// COMPONENTE DE CARREGAMENTO
+// ==========================================
+
+function CarregamentoSecao({
+  mensagem
+}: {
+  mensagem: string
+}) {
+  return (
+    <div
+      className="initial-section-loading"
+      role="status"
+    >
+      <span className="initial-loading-spinner" />
+
+      <p>{mensagem}</p>
+    </div>
+  )
+}
+
+// ==========================================
+// TIPOS DOS MENUS
+// ==========================================
 
 type MenuName =
   | 'consultorio'
@@ -11,6 +62,9 @@ type MenuName =
   | 'gestao'
   | 'ferramentas'
 
+// ==========================================
+// CONFIGURACAO DOS MENUS
+// ==========================================
 
 const menus: Record<MenuName, string[]> = {
   consultorio: [
@@ -21,6 +75,7 @@ const menus: Record<MenuName, string[]> = {
     'Avaliações',
     'Planejamento nutricional'
   ],
+
   ciencia: [
     'Biblioteca científica',
     'Inteligência artificial',
@@ -28,18 +83,21 @@ const menus: Record<MenuName, string[]> = {
     'Publicações',
     'Cursos e atualização'
   ],
+
   tecnologia: [
     'Wearables',
     'Metas nutricionais',
     'Indicadores de saúde',
     'Monitoramento'
   ],
+
   gestao: [
     'Financeiro',
     'Notas fiscais',
     'Relatórios',
     'Gestão do consultório'
   ],
+
   ferramentas: [
     'Questionários',
     'Materiais educativos',
@@ -47,7 +105,6 @@ const menus: Record<MenuName, string[]> = {
     'Configurações'
   ]
 }
-
 
 const menuLabels: Record<MenuName, string> = {
   consultorio: 'Consultório',
@@ -57,8 +114,9 @@ const menuLabels: Record<MenuName, string> = {
   ferramentas: 'Ferramentas'
 }
 
-
+// ==========================================
 // ICONE DO MERCADO
+// ==========================================
 
 function CartIcon() {
   return (
@@ -75,15 +133,21 @@ function CartIcon() {
     >
       <circle cx="9" cy="21" r="1" />
       <circle cx="20" cy="21" r="1" />
-      <path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6" />
+
+      <path
+        d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"
+      />
     </svg>
   )
 }
 
+// ==========================================
+// IDENTIFICACAO DO USUARIO
+// ==========================================
 
-// RECUPERAR NOME E SOBRENOME DO CADASTRO
-
-function obterNomeUsuario(usuario: User | null): string {
+function obterNomeUsuario(
+  usuario: User | null
+): string {
   if (!usuario) {
     return 'Usuário'
   }
@@ -102,7 +166,10 @@ function obterNomeUsuario(usuario: User | null): string {
     ''
   ).trim()
 
-  const nomeCompleto = [nome, sobrenome]
+  const nomeCompleto = [
+    nome,
+    sobrenome
+  ]
     .filter(Boolean)
     .join(' ')
 
@@ -110,45 +177,90 @@ function obterNomeUsuario(usuario: User | null): string {
     return nomeCompleto
   }
 
-  const nomeAlternativo = String(
+  return String(
     metadata.full_name ??
     metadata.name ??
-    ''
-  ).trim()
-
-  return nomeAlternativo || 'Usuário'
+    'Usuário'
+  ).trim() || 'Usuário'
 }
 
+// ==========================================
+// PAGINA INICIAL SMARTDIET
+// ==========================================
 
-// PAGINA INICIAL
+export default function Iniatialpage() {
 
-function Iniatialpage() {
-  const [usuario, setUsuario] = useState<User | null>(null)
-  const [carregando, setCarregando] = useState(true)
-  const [saindo, setSaindo] = useState(false)
-  const [menuAberto, setMenuAberto] = useState<MenuName | null>(null)
-  const [aviso, setAviso] = useState('')
+  // ========================================
+  // AUTENTICACAO
+  // ========================================
 
+  const [usuario, setUsuario] =
+    useState<User | null>(null)
 
-  const menuRef = useRef<HTMLElement | null>(null)
+  const [carregando, setCarregando] =
+    useState(true)
 
+  const [saindo, setSaindo] =
+    useState(false)
 
-  // NOME DO USUARIO AUTENTICADO
+  // ========================================
+  // MENUS
+  // ========================================
 
-  const nomeExibicao = obterNomeUsuario(usuario)
+  const [menuAberto, setMenuAberto] =
+    useState<MenuName | null>(null)
+
+  const menuRef =
+    useRef<HTMLElement | null>(null)
+
+  // ========================================
+  // AVISOS
+  // ========================================
+
+  const [aviso, setAviso] =
+    useState('')
+
+  // ========================================
+  // CADASTRO DE PACIENTES
+  // ========================================
+
+  const [
+    cadastroPacienteAberto,
+    setCadastroPacienteAberto
+  ] = useState(false)
+
+  // ========================================
+  // ATUALIZACAO DOS COMPONENTES
+  // ========================================
+
+  const [
+    atualizacaoIndicadores,
+    setAtualizacaoIndicadores
+  ] = useState(0)
+
+  // ========================================
+  // DADOS DO USUARIO
+  // ========================================
+
+  const nomeExibicao =
+    obterNomeUsuario(usuario)
 
   const inicialUsuario =
     nomeExibicao.charAt(0).toUpperCase() || 'S'
 
-
-  // VERIFICAR AUTENTICAÇÃO
+  // ========================================
+  // VERIFICAR AUTENTICACAO
+  // ========================================
 
   useEffect(() => {
     let ativo = true
 
     async function verificarUsuario() {
       try {
-        const { data, error } = await supabase.auth.getUser()
+        const {
+          data,
+          error
+        } = await supabase.auth.getUser()
 
         if (!ativo) return
 
@@ -158,10 +270,12 @@ function Iniatialpage() {
         }
 
         setUsuario(data.user)
+
       } catch {
         if (ativo) {
           window.location.replace('/login')
         }
+
       } finally {
         if (ativo) {
           setCarregando(false)
@@ -176,11 +290,15 @@ function Iniatialpage() {
     }
   }, [])
 
-
-  // FECHAR DROPDOWN AO CLICAR FORA
+  // ========================================
+  // FECHAR MENUS
+  // ========================================
 
   useEffect(() => {
-    function fecharAoClicarFora(event: PointerEvent) {
+
+    function fecharAoClicarFora(
+      event: PointerEvent
+    ) {
       const elementoClicado = event.target
 
       if (
@@ -192,23 +310,41 @@ function Iniatialpage() {
       }
     }
 
-    function fecharComEscape(event: KeyboardEvent) {
+    function fecharComEscape(
+      event: KeyboardEvent
+    ) {
       if (event.key === 'Escape') {
         setMenuAberto(null)
       }
     }
 
-    document.addEventListener('pointerdown', fecharAoClicarFora)
-    document.addEventListener('keydown', fecharComEscape)
+    document.addEventListener(
+      'pointerdown',
+      fecharAoClicarFora
+    )
+
+    document.addEventListener(
+      'keydown',
+      fecharComEscape
+    )
 
     return () => {
-      document.removeEventListener('pointerdown', fecharAoClicarFora)
-      document.removeEventListener('keydown', fecharComEscape)
+      document.removeEventListener(
+        'pointerdown',
+        fecharAoClicarFora
+      )
+
+      document.removeEventListener(
+        'keydown',
+        fecharComEscape
+      )
     }
+
   }, [])
 
-
-  // ENCERRAR SESSÃO
+  // ========================================
+  // ENCERRAR SESSAO
+  // ========================================
 
   async function sair() {
     setSaindo(true)
@@ -216,42 +352,89 @@ function Iniatialpage() {
     setMenuAberto(null)
 
     try {
-      const { error } = await supabase.auth.signOut()
+      const { error } =
+        await supabase.auth.signOut()
 
       if (error) {
         setAviso(
           'Não foi possível encerrar a sessão. Tente novamente.'
         )
+
         setSaindo(false)
         return
       }
 
       window.location.replace('/login')
+
     } catch {
-      setAviso('Erro de conexão ao encerrar a sessão.')
+      setAviso(
+        'Erro de conexão ao encerrar a sessão.'
+      )
+
       setSaindo(false)
     }
   }
 
+  // ========================================
+  // FUNCIONALIDADES EM DESENVOLVIMENTO
+  // ========================================
 
-  // FUNCIONALIDADES FUTURAS
-
-  function informarEmDesenvolvimento(nome: string) {
+  function informarEmDesenvolvimento(
+    nome: string
+  ) {
     setMenuAberto(null)
-    setAviso(`${nome}: funcionalidade em desenvolvimento.`)
+
+    setAviso(
+      `${nome}: funcionalidade em desenvolvimento.`
+    )
   }
 
-
+  // ========================================
   // ABRIR OU FECHAR MENU
+  // ========================================
 
-  function alternarMenu(menu: MenuName) {
+  function alternarMenu(
+    menu: MenuName
+  ) {
     setAviso('')
 
-    setMenuAberto((atual) =>
+    setMenuAberto(atual =>
       atual === menu ? null : menu
     )
   }
 
+  // ========================================
+  // ABRIR CADASTRO DE PACIENTE
+  // ========================================
+
+  function abrirCadastroPaciente() {
+    setAviso('')
+    setMenuAberto(null)
+    setCadastroPacienteAberto(true)
+  }
+
+  // ========================================
+  // PACIENTE CADASTRADO
+  // ========================================
+
+  function pacienteCadastrado() {
+
+    // Atualizar indicadores, calendario e lista
+
+    setAtualizacaoIndicadores(
+      valor => valor + 1
+    )
+
+    // Exibir mensagem de sucesso
+
+    setAviso(
+      'Paciente cadastrado com sucesso!'
+    )
+  }
+
+  // ========================================
+  // CARREGAMENTO INICIAL
+  // ========================================
 
   if (carregando) {
     return (
@@ -261,28 +444,40 @@ function Iniatialpage() {
     )
   }
 
+  // ========================================
+  // INTERFACE
+  // ========================================
 
   return (
     <div className="initial-page">
 
-
-      {/* CABEÇALHO */}
+      {/* ==================================
+          CABECALHO
+          ================================== */}
 
       <header className="initial-header">
-        <div className="initial-nav">
 
+        <div className="initial-nav">
 
           {/* LOGOTIPO */}
 
           <a
             href="/initialpage"
             className="initial-logo"
-            onClick={() => setMenuAberto(null)}
+            onClick={() =>
+              setMenuAberto(null)
+            }
           >
-            <span className="initial-logo-symbol">✳</span>
-            Smart<span className="initial-logo-accent">Diet</span>
-          </a>
+            <span className="initial-logo-symbol">
+              ✳
+            </span>
 
+            Smart
+
+            <span className="initial-logo-accent">
+              Diet
+            </span>
+          </a>
 
           {/* MENU PRINCIPAL */}
 
@@ -292,7 +487,9 @@ function Iniatialpage() {
             aria-label="Menu principal"
           >
 
-            {(Object.keys(menus) as MenuName[]).map((menu) => (
+            {(
+              Object.keys(menus) as MenuName[]
+            ).map(menu => (
 
               <div
                 className="initial-menu-item"
@@ -301,9 +498,13 @@ function Iniatialpage() {
 
                 <button
                   type="button"
-                  aria-expanded={menuAberto === menu}
+                  aria-expanded={
+                    menuAberto === menu
+                  }
                   aria-haspopup="true"
-                  onClick={() => alternarMenu(menu)}
+                  onClick={() =>
+                    alternarMenu(menu)
+                  }
                 >
                   {menuLabels[menu]}
 
@@ -316,14 +517,23 @@ function Iniatialpage() {
 
                   <div className="initial-dropdown">
 
-                    {menus[menu].map((item) => (
+                    {menus[menu].map(item => (
 
                       <button
                         type="button"
                         key={item}
-                        onClick={() =>
-                          informarEmDesenvolvimento(item)
-                        }
+                        onClick={() => {
+                          if (
+                            menu === 'consultorio' &&
+                            item === 'Pacientes'
+                          ) {
+                            abrirCadastroPaciente()
+                          } else {
+                            informarEmDesenvolvimento(
+                              item
+                            )
+                          }
+                        }}
                       >
                         {item}
                       </button>
@@ -338,23 +548,26 @@ function Iniatialpage() {
 
             ))}
 
-
             {/* MERCADO */}
 
             <button
               type="button"
               className="initial-market-button"
               onClick={() =>
-                informarEmDesenvolvimento('Mercado SmartDiet')
+                informarEmDesenvolvimento(
+                  'Mercado SmartDiet'
+                )
               }
               aria-label="Mercado SmartDiet"
             >
               <CartIcon />
-              <span>Mercado</span>
+
+              <span>
+                Mercado
+              </span>
             </button>
 
           </nav>
-
 
           {/* PERFIL */}
 
@@ -380,35 +593,45 @@ function Iniatialpage() {
           </div>
 
         </div>
+
       </header>
 
-
-      {/* CONTEÚDO PRINCIPAL */}
+      {/* ==================================
+          CONTEUDO PRINCIPAL
+          ================================== */}
 
       <main className="initial-content">
-
 
         {/* AVISOS */}
 
         {aviso && (
+
           <div
             className="initial-alert"
             role="status"
           >
-            <span>{aviso}</span>
+
+            <span>
+              {aviso}
+            </span>
 
             <button
               type="button"
-              onClick={() => setAviso('')}
+              onClick={() =>
+                setAviso('')
+              }
               aria-label="Fechar aviso"
             >
               ×
             </button>
+
           </div>
+
         )}
 
-
-        {/* BOAS-VINDAS */}
+        {/* ==================================
+            BOAS-VINDAS
+            ================================== */}
 
         <section className="initial-welcome">
 
@@ -418,9 +641,9 @@ function Iniatialpage() {
               ÁREA DO PROFISSIONAL
             </span>
 
-            <h1>Bem-vindo à SmartDiet</h1>
-
-            {/* NOME DO USUARIO CADASTRADO */}
+            <h1>
+              Bem-vindo à SmartDiet
+            </h1>
 
             <p className="initial-user-email">
               {nomeExibicao}
@@ -433,117 +656,96 @@ function Iniatialpage() {
 
           </div>
 
-          <span className="initial-welcome-badge">
-            Plataforma em desenvolvimento
-          </span>
+          {/* BOTAO ADICIONAR PACIENTE */}
+
+          <button
+            type="button"
+            className="initial-add-patient-button"
+            onClick={abrirCadastroPaciente}
+          >
+            + Adicionar paciente
+          </button>
 
         </section>
 
+        {/* ==================================
+            INDICADORES DO CONSULTORIO
+            ================================== */}
 
-        {/* INDICADORES */}
+        <Indicadores
+          atualizacao={atualizacaoIndicadores}
+        />
 
-        <section className="initial-stats">
+        {/* ==================================
+            PLANNER - CALENDARIO MENSAL
+            ================================== */}
 
-          <div className="initial-stat-card">
-            <span>Pacientes cadastrados</span>
-            <strong>0</strong>
-            <p>Seu consultório começa aqui.</p>
-          </div>
+        <section
+          className="initial-calendar-section"
+          aria-label="Calendário mensal de atendimentos"
+        >
 
-          <div className="initial-stat-card">
-            <span>Atendimentos agendados</span>
-            <strong>0</strong>
-            <p>Nenhum atendimento registrado.</p>
-          </div>
+          <Suspense
+            fallback={
+              <CarregamentoSecao
+                mensagem="Preparando calendário..."
+              />
+            }
+          >
 
-          <div className="initial-stat-card">
-            <span>Tarefas pendentes</span>
-            <strong>0</strong>
-            <p>Nenhuma tarefa registrada.</p>
-          </div>
+            <CalendarioPlanner
+              atualizacao={atualizacaoIndicadores}
+            />
 
-          <div className="initial-stat-card">
-            <span>Indicadores disponíveis</span>
-            <strong>0</strong>
-            <p>Integrações em desenvolvimento.</p>
-          </div>
+          </Suspense>
 
         </section>
 
+        {/* ==================================
+            PACIENTES - LISTA DINAMICA
+            ================================== */}
 
-        {/* PACIENTES E PLANNER */}
+        <section
+          className="initial-patients-section"
+          aria-label="Lista de pacientes"
+        >
+
+          <Suspense
+            fallback={
+              <CarregamentoSecao
+                mensagem="Preparando lista de pacientes..."
+              />
+            }
+          >
+
+            <ListaPacientes
+              atualizacao={atualizacaoIndicadores}
+            />
+
+          </Suspense>
+
+        </section>
+
+        {/* ==================================
+            CIENCIA E FINANCEIRO
+            ================================== */}
 
         <section className="initial-grid">
 
-          <article className="initial-card">
-
-            <div className="initial-card-heading">
-              <h2>Seus pacientes</h2>
-              <span>Consultório</span>
-            </div>
-
-            <div className="initial-empty">
-
-              <div className="initial-empty-icon">
-                ◎
-              </div>
-
-              <h3>Organize seus pacientes</h3>
-
-              <p>
-                Em breve você poderá cadastrar pacientes,
-                acompanhar informações e organizar atendimentos.
-              </p>
-
-              <button type="button" disabled>
-                Adicionar paciente
-              </button>
-
-            </div>
-
-          </article>
-
+          {/* CIENCIA */}
 
           <article className="initial-card">
 
             <div className="initial-card-heading">
-              <h2>Seu planner</h2>
-              <span>Organização</span>
-            </div>
 
-            <div className="initial-empty">
+              <h2>
+                Ciência e pesquisa
+              </h2>
 
-              <div className="initial-empty-icon">
-                ▦
-              </div>
+              <span>
+                Conhecimento
+              </span>
 
-              <h3>Planeje sua rotina</h3>
-
-              <p>
-                Organize compromissos, tarefas e atividades
-                do consultório em um único ambiente.
-              </p>
-
-              <button type="button" disabled>
-                Adicionar tarefa
-              </button>
-
-            </div>
-
-          </article>
-
-        </section>
-
-
-        {/* CIÊNCIA E FINANCEIRO */}
-
-        <section className="initial-grid">
-
-          <article className="initial-card">
-
-            <div className="initial-card-heading">
-              <h2>Ciência e pesquisa</h2>
-              <span>Conhecimento</span>
             </div>
 
             <div className="initial-empty">
@@ -557,11 +759,15 @@ function Iniatialpage() {
               </h3>
 
               <p>
-                Explore futuramente publicações científicas,
-                referências e ferramentas de inteligência artificial.
+                Explore futuramente publicações
+                científicas, referências e
+                ferramentas de inteligência artificial.
               </p>
 
-              <button type="button" disabled>
+              <button
+                type="button"
+                disabled
+              >
                 Explorar biblioteca
               </button>
 
@@ -569,12 +775,20 @@ function Iniatialpage() {
 
           </article>
 
+          {/* FINANCEIRO */}
 
           <article className="initial-card">
 
             <div className="initial-card-heading">
-              <h2>Gestão financeira</h2>
-              <span>Consultório</span>
+
+              <h2>
+                Gestão financeira
+              </h2>
+
+              <span>
+                Consultório
+              </span>
+
             </div>
 
             <div className="initial-empty">
@@ -583,14 +797,20 @@ function Iniatialpage() {
                 ▤
               </div>
 
-              <h3>Mais controle financeiro</h3>
+              <h3>
+                Mais controle financeiro
+              </h3>
 
               <p>
-                Acompanhe futuramente receitas financeiras,
-                despesas, indicadores e emissão de notas fiscais.
+                Acompanhe receitas, despesas,
+                indicadores financeiros e,
+                futuramente, emissão de notas fiscais.
               </p>
 
-              <button type="button" disabled>
+              <button
+                type="button"
+                disabled
+              >
                 Acessar financeiro
               </button>
 
@@ -602,17 +822,43 @@ function Iniatialpage() {
 
       </main>
 
-
-      {/* RODAPÉ */}
+      {/* ==================================
+          RODAPE
+          ================================== */}
 
       <footer className="initial-footer">
+
         © {new Date().getFullYear()} SmartDiet.
         Ciência, tecnologia e gestão.
+
       </footer>
+
+      {/* ==================================
+          MODAL DE CADASTRO DE PACIENTES
+          ================================== */}
+
+      {cadastroPacienteAberto && (
+
+        <Suspense
+          fallback={
+            <CarregamentoSecao
+              mensagem="Preparando cadastro..."
+            />
+          }
+        >
+
+          <CadastroPaciente
+            aberto={cadastroPacienteAberto}
+            aoFechar={() =>
+              setCadastroPacienteAberto(false)
+            }
+            aoCadastrar={pacienteCadastrado}
+          />
+
+        </Suspense>
+
+      )}
 
     </div>
   )
 }
-
-
-export default Iniatialpage

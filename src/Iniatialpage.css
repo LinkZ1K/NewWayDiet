@@ -493,3 +493,224 @@
     flex-wrap: wrap;
   }
 }
+/* BOTAO DE CADASTRO NAS BOAS-VINDAS */
+
+.initial-welcome-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+}
+
+.initial-add-patient-button {
+  min-height: 44px;
+  padding: 0 20px;
+
+  border: none;
+  border-radius: 10px;
+
+  background: #159b78;
+  color: #ffffff;
+
+  font-size: 13px;
+  font-weight: 800;
+
+  cursor: pointer;
+
+  transition: background 0.2s ease;
+}
+
+.initial-add-patient-button:hover {
+  background: #087c60;
+}
+
+.initial-add-patient-button:focus-visible {
+  outline: 2px solid #087c60;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .initial-welcome-actions {
+    align-items: flex-start;
+    margin-top: 20px;
+  }
+}
+/* =========================================
+   SMARTDIET - BOTAO ADICIONAR PACIENTE
+   ========================================= */
+
+.initial-add-patient-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 44px;
+  padding: 0 22px;
+
+  background: #159b78;
+  color: #ffffff;
+
+  border: none;
+  border-radius: 24px;
+
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.initial-add-patient-button:hover {
+  background: #087c60;
+  transform: translateY(-1px);
+}
+
+.initial-add-patient-button:focus-visible {
+  outline: 2px solid #087c60;
+  outline-offset: 3px;
+}
+
+@media (max-width: 768px) {
+  .initial-add-patient-button {
+    margin-top: 18px;
+    width: fit-content;
+  }
+}
+/* =========================================
+   SMARTDIET - CALENDARIO MENSAL
+   ========================================= */
+
+.initial-calendar-section {
+  width: 100%;
+  min-width: 0;
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
+.initial-calendar-section .planner-card {
+  width: 100%;
+  max-width: none;
+}
+
+.initial-calendar-section * {
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .initial-calendar-section {
+    margin-top: 18px;
+    margin-bottom: 18px;
+  }
+}
+/* =========================================
+   SMARTDIET - LISTA DE PACIENTES
+   ========================================= */
+
+.initial-patients-section {
+  width: 100%;
+  min-width: 0;
+
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
+.initial-patients-section .sd-pacientes-card {
+  width: 100%;
+  max-width: none;
+}
+
+.initial-patients-section * {
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .initial-patients-section {
+    margin-top: 18px;
+    margin-bottom: 18px;
+  }
+}
+/* =========================================
+   SMARTDIET - CARREGAMENTO OTIMIZADO
+   ========================================= */
+
+.initial-section-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-height: 180px;
+
+  padding: 30px;
+
+  background: #ffffff;
+
+  border: 1px solid #dcebe3;
+  border-radius: 18px;
+
+  color: #73868a;
+}
+
+.initial-section-loading p {
+  margin: 15px 0 0;
+
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.initial-loading-spinner {
+  display: block;
+
+  width: 30px;
+  height: 30px;
+
+  border: 3px solid #e4f1e9;
+  border-top-color: #159b78;
+
+  border-radius: 50%;
+
+  animation: sd-loading-spin 0.8s linear infinite;
+}
+
+@keyframes sd-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .initial-loading-spinner {
+    animation: none;
+  }
+}
+
+/* CALENDARIO E PACIENTES EM LARGURA TOTAL */
+
+.initial-calendar-section,
+.initial-patients-section {
+  width: 100%;
+  min-width: 0;
+
+  margin-top: 24px;
+  margin-bottom: 24px;
+}
+
+.initial-calendar-section .planner-card,
+.initial-patients-section .sd-pacientes-card {
+  width: 100%;
+  max-width: none;
+}
+
+@media (max-width: 768px) {
+  .initial-calendar-section,
+  .initial-patients-section {
+    margin-top: 18px;
+    margin-bottom: 18px;
+  }
+}
