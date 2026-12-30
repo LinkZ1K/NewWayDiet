@@ -30,6 +30,14 @@ const ListaPacientes = lazy(
   () => import('./components/pacientes/ListaPacientes')
 )
 
+const CriarAtividade = lazy(
+  () => import('./components/dashboard/CriarAtividade')
+)
+
+const MinhasAtividades = lazy(
+  () => import('./components/dashboard/MinhasAtividades')
+)
+
 // ==========================================
 // COMPONENTE DE CARREGAMENTO
 // ==========================================
@@ -99,6 +107,7 @@ const menus: Record<MenuName, string[]> = {
   ],
 
   ferramentas: [
+    'Meu Planner',
     'Questionários',
     'Materiais educativos',
     'Comunicação visual',
@@ -155,8 +164,9 @@ function obterNomeUsuario(
   const metadata = usuario.user_metadata || {}
 
   const nome = String(
-    metadata.nome ??
+    metadata.primeiro_nome ??
     metadata.first_name ??
+    metadata.nome ??
     ''
   ).trim()
 
@@ -221,12 +231,17 @@ export default function Iniatialpage() {
     useState('')
 
   // ========================================
-  // CADASTRO DE PACIENTES
+  // MODAIS
   // ========================================
 
   const [
     cadastroPacienteAberto,
     setCadastroPacienteAberto
+  ] = useState(false)
+
+  const [
+    criarAtividadeAberto,
+    setCriarAtividadeAberto
   ] = useState(false)
 
   // ========================================
@@ -291,7 +306,7 @@ export default function Iniatialpage() {
   }, [])
 
   // ========================================
-  // FECHAR MENUS
+  // FECHAR MENUS AO CLICAR FORA
   // ========================================
 
   useEffect(() => {
@@ -410,7 +425,19 @@ export default function Iniatialpage() {
   function abrirCadastroPaciente() {
     setAviso('')
     setMenuAberto(null)
+
     setCadastroPacienteAberto(true)
+  }
+
+  // ========================================
+  // ABRIR CRIACAO DE ATIVIDADE
+  // ========================================
+
+  function abrirCriarAtividade() {
+    setAviso('')
+    setMenuAberto(null)
+
+    setCriarAtividadeAberto(true)
   }
 
   // ========================================
@@ -419,16 +446,30 @@ export default function Iniatialpage() {
 
   function pacienteCadastrado() {
 
-    // Atualizar indicadores, calendario e lista
+    setAtualizacaoIndicadores(
+      valor => valor + 1
+    )
+
+    setAviso(
+      'Paciente cadastrado com sucesso!'
+    )
+  }
+
+  // ========================================
+  // ATIVIDADE CADASTRADA
+  // ========================================
+
+  function atividadeCadastrada() {
+
+    // Atualizar os componentes que dependem
+    // do contador, incluindo o planner.
 
     setAtualizacaoIndicadores(
       valor => valor + 1
     )
 
-    // Exibir mensagem de sucesso
-
     setAviso(
-      'Paciente cadastrado com sucesso!'
+      'Atividade cadastrada com sucesso! Confira seu planner.'
     )
   }
 
@@ -451,12 +492,9 @@ export default function Iniatialpage() {
   return (
     <div className="initial-page">
 
-      {/* ==================================
-          CABECALHO
-          ================================== */}
+      {/* CABECALHO */}
 
       <header className="initial-header">
-
         <div className="initial-nav">
 
           {/* LOGOTIPO */}
@@ -523,16 +561,25 @@ export default function Iniatialpage() {
                         type="button"
                         key={item}
                         onClick={() => {
+
                           if (
                             menu === 'consultorio' &&
                             item === 'Pacientes'
                           ) {
                             abrirCadastroPaciente()
+
+                          } else if (
+                            menu === 'ferramentas' &&
+                            item === 'Meu Planner'
+                          ) {
+                            abrirCriarAtividade()
+
                           } else {
                             informarEmDesenvolvimento(
                               item
                             )
                           }
+
                         }}
                       >
                         {item}
@@ -541,11 +588,9 @@ export default function Iniatialpage() {
                     ))}
 
                   </div>
-
                 )}
 
               </div>
-
             ))}
 
             {/* MERCADO */}
@@ -562,9 +607,7 @@ export default function Iniatialpage() {
             >
               <CartIcon />
 
-              <span>
-                Mercado
-              </span>
+              <span>Mercado</span>
             </button>
 
           </nav>
@@ -593,50 +636,36 @@ export default function Iniatialpage() {
           </div>
 
         </div>
-
       </header>
 
-      {/* ==================================
-          CONTEUDO PRINCIPAL
-          ================================== */}
+      {/* CONTEUDO PRINCIPAL */}
 
       <main className="initial-content">
 
         {/* AVISOS */}
 
         {aviso && (
-
           <div
             className="initial-alert"
             role="status"
           >
-
-            <span>
-              {aviso}
-            </span>
+            <span>{aviso}</span>
 
             <button
               type="button"
-              onClick={() =>
-                setAviso('')
-              }
+              onClick={() => setAviso('')}
               aria-label="Fechar aviso"
             >
               ×
             </button>
-
           </div>
-
         )}
 
-        {/* ==================================
-            BOAS-VINDAS
-            ================================== */}
+        {/* BOAS-VINDAS */}
 
         <section className="initial-welcome">
 
           <div>
-
             <span className="initial-eyebrow">
               ÁREA DO PROFISSIONAL
             </span>
@@ -653,38 +682,44 @@ export default function Iniatialpage() {
               Seu espaço para conectar ciência,
               tecnologia e gestão profissional.
             </p>
+          </div>
+
+          {/* ACOES DO PROFISSIONAL */}
+
+          <div className="initial-welcome-actions">
+
+            <button
+              type="button"
+              className="initial-add-patient-button"
+              onClick={abrirCadastroPaciente}
+            >
+              + Adicionar paciente
+            </button>
+
+            <button
+              type="button"
+              className="initial-create-activity-button"
+              onClick={abrirCriarAtividade}
+            >
+              + Criar atividade
+            </button>
 
           </div>
 
-          {/* BOTAO ADICIONAR PACIENTE */}
-
-          <button
-            type="button"
-            className="initial-add-patient-button"
-            onClick={abrirCadastroPaciente}
-          >
-            + Adicionar paciente
-          </button>
-
         </section>
 
-        {/* ==================================
-            INDICADORES DO CONSULTORIO
-            ================================== */}
+        {/* INDICADORES */}
 
         <Indicadores
           atualizacao={atualizacaoIndicadores}
         />
 
-        {/* ==================================
-            PLANNER - CALENDARIO MENSAL
-            ================================== */}
+        {/* CALENDARIO */}
 
         <section
           className="initial-calendar-section"
-          aria-label="Calendário mensal de atendimentos"
+          aria-label="Calendário mensal de atendimentos e atividades"
         >
-
           <Suspense
             fallback={
               <CarregamentoSecao
@@ -692,24 +727,18 @@ export default function Iniatialpage() {
               />
             }
           >
-
             <CalendarioPlanner
               atualizacao={atualizacaoIndicadores}
             />
-
           </Suspense>
-
         </section>
 
-        {/* ==================================
-            PACIENTES - LISTA DINAMICA
-            ================================== */}
+        {/* LISTA DE PACIENTES */}
 
         <section
           className="initial-patients-section"
           aria-label="Lista de pacientes"
         >
-
           <Suspense
             fallback={
               <CarregamentoSecao
@@ -717,18 +746,31 @@ export default function Iniatialpage() {
               />
             }
           >
-
             <ListaPacientes
               atualizacao={atualizacaoIndicadores}
             />
-
           </Suspense>
-
         </section>
+        {/* MINHAS ATIVIDADES */}
 
-        {/* ==================================
-            CIENCIA E FINANCEIRO
-            ================================== */}
+        <section
+          className="initial-activities-section"
+          aria-label="Atividades profissionais cadastradas"
+        >
+          <Suspense
+            fallback={
+              <CarregamentoSecao
+                mensagem="Preparando suas atividades..."
+              />
+            }
+          >
+            <MinhasAtividades
+              atualizacao={atualizacaoIndicadores}
+              aoCriarAtividade={abrirCriarAtividade}
+            />
+          </Suspense>
+        </section>
+        {/* CIENCIA E FINANCEIRO */}
 
         <section className="initial-grid">
 
@@ -737,19 +779,11 @@ export default function Iniatialpage() {
           <article className="initial-card">
 
             <div className="initial-card-heading">
-
-              <h2>
-                Ciência e pesquisa
-              </h2>
-
-              <span>
-                Conhecimento
-              </span>
-
+              <h2>Ciência e pesquisa</h2>
+              <span>Conhecimento</span>
             </div>
 
             <div className="initial-empty">
-
               <div className="initial-empty-icon">
                 ⌕
               </div>
@@ -770,7 +804,6 @@ export default function Iniatialpage() {
               >
                 Explorar biblioteca
               </button>
-
             </div>
 
           </article>
@@ -780,19 +813,11 @@ export default function Iniatialpage() {
           <article className="initial-card">
 
             <div className="initial-card-heading">
-
-              <h2>
-                Gestão financeira
-              </h2>
-
-              <span>
-                Consultório
-              </span>
-
+              <h2>Gestão financeira</h2>
+              <span>Consultório</span>
             </div>
 
             <div className="initial-empty">
-
               <div className="initial-empty-icon">
                 ▤
               </div>
@@ -813,7 +838,6 @@ export default function Iniatialpage() {
               >
                 Acessar financeiro
               </button>
-
             </div>
 
           </article>
@@ -822,23 +846,16 @@ export default function Iniatialpage() {
 
       </main>
 
-      {/* ==================================
-          RODAPE
-          ================================== */}
+      {/* RODAPE */}
 
       <footer className="initial-footer">
-
         © {new Date().getFullYear()} SmartDiet.
         Ciência, tecnologia e gestão.
-
       </footer>
 
-      {/* ==================================
-          MODAL DE CADASTRO DE PACIENTES
-          ================================== */}
+      {/* MODAL DE CADASTRO DE PACIENTES */}
 
       {cadastroPacienteAberto && (
-
         <Suspense
           fallback={
             <CarregamentoSecao
@@ -846,7 +863,6 @@ export default function Iniatialpage() {
             />
           }
         >
-
           <CadastroPaciente
             aberto={cadastroPacienteAberto}
             aoFechar={() =>
@@ -854,9 +870,27 @@ export default function Iniatialpage() {
             }
             aoCadastrar={pacienteCadastrado}
           />
-
         </Suspense>
+      )}
 
+      {/* MODAL DE CRIACAO DE ATIVIDADES */}
+
+      {criarAtividadeAberto && (
+        <Suspense
+          fallback={
+            <CarregamentoSecao
+              mensagem="Preparando atividades..."
+            />
+          }
+        >
+          <CriarAtividade
+            aberto={criarAtividadeAberto}
+            aoFechar={() =>
+              setCriarAtividadeAberto(false)
+            }
+            aoCadastrar={atividadeCadastrada}
+          />
+        </Suspense>
       )}
 
     </div>

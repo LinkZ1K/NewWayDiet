@@ -430,3 +430,67 @@
     width: 100%;
   }
 }
+/* =========================================
+   SMARTDIET - ATIVIDADES COMPACTAS
+   ========================================= */
+
+.sd-atividades-lista {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.sd-atividade-item {
+  padding: 14px;
+  min-width: 0;
+  border-radius: 12px;
+}
+
+.sd-atividade-item-topo {
+  margin-bottom: 6px;
+}
+
+.sd-atividade-item h3 {
+  font-size: 15px;
+  margin: 6px 0;
+}
+
+.sd-atividade-descricao {
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 5px 0;
+}
+
+.sd-atividade-informacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.sd-atividade-informacoes span {
+  font-size: 10px;
+  padding: 4px 7px;
+}
+
+.sd-atividade-item-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.sd-atividade-item-acoes button,
+.sd-atividade-item-acoes a {
+  padding: 7px 10px;
+  min-height: 32px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+@media (max-width: 850px) {
+  .sd-atividades-lista {
+    grid-template-columns: 1fr;
+  }
+}

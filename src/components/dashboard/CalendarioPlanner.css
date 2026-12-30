@@ -323,3 +323,79 @@
     margin-bottom: 18px;
   }
 }
+/* =========================================
+   INDICADOR DE ATIVIDADES NO CALENDARIO
+   ========================================= */
+
+.planner-day-has-activities {
+  border-color: #a9c9eb;
+}
+
+.planner-day-activity-count {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 5px 7px;
+  border-radius: 7px;
+
+  background: #e6efff;
+  color: #315ca8;
+
+  font-size: 10px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.planner-day-category-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.planner-day-category-dots i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.planner-dot-educacao {
+  background: #3986dc;
+}
+
+.planner-dot-conteudo {
+  background: #9560c8;
+}
+
+.planner-dot-financeiro {
+  background: #e79a39;
+}
+
+.planner-dot-gestao {
+  background: #18a999;
+}
+
+.planner-dot-pesquisa {
+  background: #6267d8;
+}
+
+.planner-dot-pessoal {
+  background: #8a969e;
+}
+
+.planner-dot-outros {
+  background: #b38a5e;
+}
+
+@media (max-width: 700px) {
+  .planner-day-activity-count {
+    font-size: 9px;
+    padding: 4px;
+  }
+
+  .planner-day-category-dots i {
+    width: 7px;
+    height: 7px;
+  }
+}
