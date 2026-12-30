@@ -458,3 +458,73 @@ body {
     padding-right: 16px;
   }
 }
+
+/* =========================================
+   SMARTDIET - ICONES DO CABECALHO
+   ========================================= */
+
+.initial-profile {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 18px;
+  margin-left: auto;
+}
+
+.initial-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 40px;
+  height: 40px;
+
+  padding: 0;
+
+  background: transparent;
+  color: #111111;
+
+  border: none;
+  border-radius: 8px;
+
+  cursor: pointer;
+
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+}
+
+.initial-icon-button svg {
+  width: 25px;
+  height: 25px;
+
+  stroke: currentColor;
+  stroke-width: 2;
+
+  fill: none;
+}
+
+.initial-icon-button:hover {
+  background: #f1f5f2;
+  color: #159b78;
+  transform: none;
+}
+
+/* RESPONSIVIDADE */
+
+@media (max-width: 650px) {
+  .initial-profile {
+    gap: 7px;
+  }
+
+  .initial-icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .initial-icon-button svg {
+    width: 21px;
+    height: 21px;
+  }
+}
