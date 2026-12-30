@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 
 import App from './App'
@@ -8,12 +8,24 @@ import RedefinirSenha from './RedefinirSenha'
 
 import './index.css'
 
+// ==========================================
+// PAGINAS COM CARREGAMENTO DINAMICO
+// ==========================================
+
+const Financeiro = lazy(
+  () => import('./components/financeiro/Financeiro')
+)
+
+// ==========================================
 // IDENTIFICAR A ROTA ATUAL
+// ==========================================
 
 const caminho =
   window.location.pathname.replace(/\/+$/, '') || '/'
 
-// SELECIONAR A PÁGINA
+// ==========================================
+// SELECIONAR A PAGINA
+// ==========================================
 
 function selecionarPagina() {
   switch (caminho) {
@@ -26,13 +38,33 @@ function selecionarPagina() {
     case '/login':
       return <Login />
 
-    // REDEFINIÇÃO DE SENHA
+    // REDEFINICAO DE SENHA
     case '/redefinir-senha':
       return <RedefinirSenha />
 
-    // ÁREA DO NUTRICIONISTA
+    // AREA DO NUTRICIONISTA
     case '/initialpage':
       return <Iniatialpage />
+
+    // GESTAO FINANCEIRA
+    case '/financas':
+      return (
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              style={{
+                padding: '48px',
+                textAlign: 'center'
+              }}
+            >
+              Carregando Minhas Finanças...
+            </div>
+          }
+        >
+          <Financeiro />
+        </Suspense>
+      )
 
     // OUTRAS ROTAS
     default:
@@ -40,7 +72,9 @@ function selecionarPagina() {
   }
 }
 
+// ==========================================
 // INICIALIZAR SMARTDIET
+// ==========================================
 
 ReactDOM.createRoot(
   document.getElementById('root')!

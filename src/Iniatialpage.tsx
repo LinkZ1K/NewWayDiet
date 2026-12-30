@@ -8,17 +8,17 @@ import {
 
 import type { User } from '@supabase/supabase-js'
 
-import { supabase } from './Lib/supabase'
-import Indicadores from './components/dashboard/Indicadores'
-
-import './Iniatialpage.css'
-
 import {
   Sun,
   Gift,
   CircleHelp,
   UserRound
 } from 'lucide-react'
+
+import { supabase } from './Lib/supabase'
+import Indicadores from './components/dashboard/Indicadores'
+
+import './Iniatialpage.css'
 
 // ==========================================
 // COMPONENTES COM CARREGAMENTO DINAMICO
@@ -54,7 +54,10 @@ function CarregamentoSecao({
   mensagem: string
 }) {
   return (
-    <div className="initial-section-loading" role="status">
+    <div
+      className="initial-section-loading"
+      role="status"
+    >
       <span
         className="initial-loading-spinner"
         aria-hidden="true"
@@ -119,7 +122,9 @@ function CartIcon() {
 // IDENTIFICACAO DO USUARIO
 // ==========================================
 
-function obterNomeUsuario(usuario: User | null): string {
+function obterNomeUsuario(
+  usuario: User | null
+): string {
   if (!usuario) return 'Usuário'
 
   const metadata = usuario.user_metadata || {}
@@ -240,7 +245,9 @@ export default function Iniatialpage() {
         }
 
       } finally {
-        if (ativo) setCarregando(false)
+        if (ativo) {
+          setCarregando(false)
+        }
       }
     }
 
@@ -250,6 +257,22 @@ export default function Iniatialpage() {
       ativo = false
     }
   }, [])
+
+  // ========================================
+  // FECHAR NOTIFICACOES APOS 7 SEGUNDOS
+  // ========================================
+
+  useEffect(() => {
+    if (!aviso) return
+
+    const temporizador = window.setTimeout(() => {
+      setAviso('')
+    }, 7000)
+
+    return () => {
+      window.clearTimeout(temporizador)
+    }
+  }, [aviso])
 
   // ========================================
   // FECHAR DROPDOWNS
@@ -547,9 +570,10 @@ export default function Iniatialpage() {
             <div className="initial-menu-item">
               <button
                 type="button"
-                onClick={() =>
-                  informarEmDesenvolvimento('Minhas Finanças')
-                }
+                onClick={() => {
+                  setMenuAberto(null)
+                  window.location.assign('/financas')
+                }}
               >
                 Minhas Finanças
               </button>
@@ -630,21 +654,21 @@ export default function Iniatialpage() {
               </button>
             </div>
 
-            {/* MERCADO SEM FUNDO VERDE */}
+            {/* MERCADO - SOMENTE ICONE */}
 
             <button
-            type="button"
-            className="initial-market-button"
-            onClick={() =>
-              informarEmDesenvolvimento(
-                'Mercado SmartDiet'
-              )
-            }
-            title="Mercado SmartDiet"
-            aria-label="Mercado SmartDiet"
-          >
-            <CartIcon />
-          </button>
+              type="button"
+              className="initial-market-button"
+              onClick={() =>
+                informarEmDesenvolvimento(
+                  'Mercado SmartDiet'
+                )
+              }
+              title="Mercado SmartDiet"
+              aria-label="Mercado SmartDiet"
+            >
+              <CartIcon />
+            </button>
 
           </nav>
 
@@ -652,7 +676,7 @@ export default function Iniatialpage() {
               ACOES DO PERFIL
               ================================== */}
 
-            <div className="initial-profile">
+          <div className="initial-profile">
 
             {/* TEMA CLARO E ESCURO */}
 
@@ -838,6 +862,23 @@ export default function Iniatialpage() {
           className="initial-patients-section"
           aria-label="Lista de pacientes"
         >
+
+          {/* BOTAO DE CADASTRO */}
+
+          <div className="initial-patients-actions">
+
+            <button
+              type="button"
+              className="initial-patients-register-button"
+              onClick={abrirCadastroPaciente}
+            >
+              + Cadastrar paciente
+            </button>
+
+          </div>
+
+          {/* LISTA DE PACIENTES */}
+
           <Suspense
             fallback={
               <CarregamentoSecao
@@ -850,6 +891,7 @@ export default function Iniatialpage() {
               aoAtualizar={pacienteAtualizado}
             />
           </Suspense>
+
         </section>
 
         {/* ==================================
