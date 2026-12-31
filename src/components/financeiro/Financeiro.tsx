@@ -23,6 +23,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  UserRound,
   Wallet,
   X
 } from 'lucide-react'
@@ -55,6 +56,14 @@ type Lancamento = {
   recorrente?: boolean | null
   recorrencia_id?: string | null
   recorrencia_fim?: string | null
+  paciente_id?: string | null
+}
+
+type Paciente = {
+  id: string
+  nome: string
+  cpf: string
+  dataNascimento: string
 }
 
 type Formulario = {
@@ -70,6 +79,7 @@ type Formulario = {
   mesReferencia: string
   observacoes: string
   ocultarRelatorios: boolean
+  pacienteId: string
 }
 
 type Totais = {
@@ -115,26 +125,17 @@ const METAS_DESPESA = [
   { id: 'conhecimento', nome: 'Conhecimento', cor: '#eab308' }
 ]
 
+const CONTAS_PADRAO = ['Conta PJ', 'Conta PF', 'Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito']
+
 const CORES_CATEGORIAS = ['#087f5b', '#f4c451', '#6b56cf', '#2563eb', '#dc2626', '#0ea5e9', '#f97316', '#14b8a6', '#a855f7', '#64748b']
 
 const CHAVE_CATEGORIAS = 'smartdiet_categorias_financeiras'
 const CHAVE_CONTAS = 'smartdiet_contas_financeiras'
 const CHAVE_AJUDA = 'smartdiet_ajuda_lancamento_oculta'
-
-const CONTAS_PADRAO = ['Conta PJ', 'Conta PF', 'Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito']
-
-const lerContasCriadas = (): string[] => {
-  try {
-    const dados = JSON.parse(localStorage.getItem(CHAVE_CONTAS) || '[]')
-    return Array.isArray(dados) ? dados.filter(item => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-/* Converte "2026-12" (input month) para "2026-12-01" (coluna date do Supabase) */
-const mesParaData = (mes: string) => (/^\d{4}-\d{2}$/.test(mes) ? `${mes}-01` : mes || null)
 const MAX_RECORRENCIAS = 120
+
+const COLUNAS =
+  'id, profissional_id, tipo, descricao, valor, data_lancamento, categoria, criado_em, classificacao, conta, mes_referencia, observacoes, ocultar_relatorios, recorrente, recorrencia_id, recorrencia_fim, paciente_id'
 
 /* =========================================================
    Funções auxiliares
@@ -162,9 +163,20 @@ const dataISO = (data: Date) =>
 const hojeISO = () => dataISO(new Date())
 
 const formatarData = (iso: string) => {
+  if (!iso) return '—'
   const [ano, mes, dia] = iso.slice(0, 10).split('-')
+  if (!ano || !mes || !dia) return iso
   return `${dia}/${mes}/${ano}`
 }
+
+const formatarCPF = (cpf: string) => {
+  const digitos = (cpf || '').replace(/\D/g, '')
+  if (digitos.length !== 11) return cpf || '—'
+  return digitos.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+}
+
+/* Converte "2026-12" (input month) para "2026-12-01" (coluna date do Supabase) */
+const mesParaData = (mes: string) => (/^\d{4}-\d{2}$/.test(mes) ? `${mes}-01` : mes || null)
 
 const obterTipo = (tipo: string | null | undefined): TipoLancamento => {
   const valor = (tipo || '').toLowerCase()
@@ -172,6 +184,8 @@ const obterTipo = (tipo: string | null | undefined): TipoLancamento => {
 }
 
 const valorAbsoluto = (item: Lancamento) => Math.abs(Number(item.valor) || 0)
+
+const ehReserva = (item: Lancamento) => IDS_RESERVA.has(item.classificacao || '')
 
 const somarLancamentos = (lista: Lancamento[]): Totais =>
   lista.reduce<Totais>(
@@ -183,6 +197,11 @@ const somarLancamentos = (lista: Lancamento[]): Totais =>
     },
     { receitas: 0, despesas: 0 }
   )
+
+const somarReserva = (lista: Lancamento[]) =>
+  lista
+    .filter(item => !item.ocultar_relatorios && obterTipo(item.tipo) === 'despesa' && ehReserva(item))
+    .reduce((soma, item) => soma + valorAbsoluto(item), 0)
 
 const centavosParaNumero = (centavos: string) => (Number(centavos || '0') || 0) / 100
 
@@ -223,6 +242,33 @@ const lerCategoriasCriadas = (): CategoriasCriadas => {
   }
 }
 
+const lerContasCriadas = (): string[] => {
+  try {
+    const dados = JSON.parse(localStorage.getItem(CHAVE_CONTAS) || '[]')
+    return Array.isArray(dados) ? dados.filter(item => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/* Aceita nomes de colunas diferentes na tabela pacientes */
+const normalizarPaciente = (registro: Record<string, unknown>): Paciente => {
+  const texto = (...chaves: string[]) => {
+    for (const chave of chaves) {
+      const valor = registro[chave]
+      if (valor !== null && valor !== undefined && String(valor).trim()) return String(valor)
+    }
+    return ''
+  }
+
+  return {
+    id: texto('id'),
+    nome: texto('nome_completo', 'nome', 'nomeCompleto', 'name') || 'Paciente sem nome',
+    cpf: texto('cpf', 'CPF', 'documento'),
+    dataNascimento: texto('data_nascimento', 'dataNascimento', 'nascimento', 'data_de_nascimento')
+  }
+}
+
 const nomeMeta = (id?: string | null) => {
   if (!id) return ''
   if (IDS_RESERVA.has(id)) return NOME_RESERVA
@@ -241,11 +287,9 @@ const formularioInicial = (tipo: TipoLancamento = 'despesa'): Formulario => ({
   conta: '',
   mesReferencia: '',
   observacoes: '',
-  ocultarRelatorios: false
+  ocultarRelatorios: false,
+  pacienteId: ''
 })
-
-const COLUNAS =
-  'id, profissional_id, tipo, descricao, valor, data_lancamento, categoria, criado_em, classificacao, conta, mes_referencia, observacoes, ocultar_relatorios, recorrente, recorrencia_id, recorrencia_fim'
 
 /* =========================================================
    Componente
@@ -256,6 +300,7 @@ export default function Financeiro() {
   const [usuarioId, setUsuarioId] = useState<string | null>(null)
   const [nomeUsuario, setNomeUsuario] = useState('')
   const [lancamentos, setLancamentos] = useState<Lancamento[]>([])
+  const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
 
@@ -287,6 +332,10 @@ export default function Financeiro() {
 
   const [contasCriadas, setContasCriadas] = useState<string[]>(lerContasCriadas)
   const [listaContasAberta, setListaContasAberta] = useState(false)
+
+  const [buscaPaciente, setBuscaPaciente] = useState('')
+  const [listaPacientesAberta, setListaPacientesAberta] = useState(false)
+
   const [ajudaAberta, setAjudaAberta] = useState(() => localStorage.getItem(CHAVE_AJUDA) !== '1')
 
   const [feedbackAberto, setFeedbackAberto] = useState(false)
@@ -299,6 +348,20 @@ export default function Financeiro() {
 
   useEffect(() => {
     let ativo = true
+
+    const carregarPacientes = async (id: string) => {
+      /* Tenta filtrar pelo profissional; se a coluna não existir, usa a regra de acesso (RLS) */
+      let resposta = await supabase.from('pacientes').select('*').eq('profissional_id', id)
+      if (resposta.error) resposta = await supabase.from('pacientes').select('*')
+      if (!ativo || resposta.error) return
+
+      const lista = ((resposta.data || []) as Record<string, unknown>[])
+        .map(normalizarPaciente)
+        .filter(paciente => paciente.id)
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+
+      setPacientes(lista)
+    }
 
     const carregar = async () => {
       const { data: autenticacao } = await supabase.auth.getUser()
@@ -320,11 +383,14 @@ export default function Financeiro() {
         ''
       setNomeUsuario(nome)
 
-      const { data, error } = await supabase
-        .from('RegistrosFinanceiros')
-        .select(COLUNAS)
-        .eq('profissional_id', usuario.id)
-        .order('data_lancamento', { ascending: false })
+      const [{ data, error }] = await Promise.all([
+        supabase
+          .from('RegistrosFinanceiros')
+          .select(COLUNAS)
+          .eq('profissional_id', usuario.id)
+          .order('data_lancamento', { ascending: false }),
+        carregarPacientes(usuario.id)
+      ])
 
       if (!ativo) return
 
@@ -356,6 +422,8 @@ export default function Financeiro() {
 
   /* ---------------- Cálculos ---------------- */
 
+  const pacientesPorId = useMemo(() => new Map(pacientes.map(paciente => [paciente.id, paciente])), [pacientes])
+
   const lancamentosMes = useMemo(() => {
     const chave = chaveMes(mesSelecionado)
     return lancamentos.filter(item => item.data_lancamento.slice(0, 7) === chave)
@@ -363,20 +431,10 @@ export default function Financeiro() {
 
   const totaisMes = useMemo(() => somarLancamentos(lancamentosMes), [lancamentosMes])
 
-  /* Aportes na Reserva de segurança no mês (não entram no card de Despesas) */
-  const aportesReservaMes = useMemo(
-    () =>
-      lancamentosMes
-        .filter(
-          item =>
-            !item.ocultar_relatorios &&
-            obterTipo(item.tipo) === 'despesa' &&
-            IDS_RESERVA.has(item.classificacao || '')
-        )
-        .reduce((soma, item) => soma + valorAbsoluto(item), 0),
-    [lancamentosMes]
-  )
+  /* Aportes na Reserva de segurança no mês */
+  const aportesReservaMes = useMemo(() => somarReserva(lancamentosMes), [lancamentosMes])
   const despesasSemReserva = totaisMes.despesas - aportesReservaMes
+
   /* Resultado operacional: não considera os aportes na reserva (mostrados na linha de baixo) */
   const resultadoMes = totaisMes.receitas - despesasSemReserva
 
@@ -390,7 +448,7 @@ export default function Financeiro() {
       return (
         !item.ocultar_relatorios &&
         obterTipo(item.tipo) === 'despesa' &&
-        !IDS_RESERVA.has(item.classificacao || '') &&
+        !ehReserva(item) &&
         CATEGORIAS_ESSENCIAIS.has(categoria) &&
         mes >= inicio &&
         mes <= fim
@@ -403,12 +461,7 @@ export default function Financeiro() {
     const meta = media * 12
 
     const alocado = lancamentos
-      .filter(
-        item =>
-          obterTipo(item.tipo) === 'despesa' &&
-          IDS_RESERVA.has(item.classificacao || '') &&
-          item.data_lancamento.slice(0, 7) <= fim
-      )
+      .filter(item => obterTipo(item.tipo) === 'despesa' && ehReserva(item) && item.data_lancamento.slice(0, 7) <= fim)
       .reduce((soma, item) => soma + valorAbsoluto(item), 0)
 
     const percentual = meta > 0 ? Math.min((alocado / meta) * 100, 100) : 0
@@ -430,12 +483,7 @@ export default function Financeiro() {
     const total = Array.from(mapa.values()).reduce((soma, valor) => soma + valor, 0)
 
     const lista = Array.from(mapa.entries())
-      .map(([nome, valor], indice) => ({
-        nome,
-        valor,
-        percentual: total ? (valor / total) * 100 : 0,
-        cor: CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length]
-      }))
+      .map(([nome, valor]) => ({ nome, valor, percentual: total ? (valor / total) * 100 : 0 }))
       .sort((a, b) => b.valor - a.valor)
       .map((item, indice) => ({ ...item, cor: CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length] }))
 
@@ -474,19 +522,12 @@ export default function Financeiro() {
       const chave = chaveMes(data)
       const doMes = lancamentos.filter(item => item.data_lancamento.slice(0, 7) === chave)
       const totais = somarLancamentos(doMes)
-      const reserva = doMes
-        .filter(
-          item =>
-            !item.ocultar_relatorios &&
-            obterTipo(item.tipo) === 'despesa' &&
-            IDS_RESERVA.has(item.classificacao || '')
-        )
-        .reduce((soma, item) => soma + valorAbsoluto(item), 0)
+      const reservaMes = somarReserva(doMes)
       return {
         rotulo: `${MESES_CURTOS[data.getMonth()]}/${String(data.getFullYear()).slice(2)}`,
         receitas: totais.receitas,
-        despesas: totais.despesas - reserva,
-        reserva
+        despesas: totais.despesas - reservaMes,
+        reserva: reservaMes
       }
     })
 
@@ -500,12 +541,13 @@ export default function Financeiro() {
       .filter(item => filtroTipo === 'todos' || obterTipo(item.tipo) === filtroTipo)
       .filter(item => {
         if (!termo) return true
-        return [item.descricao, item.categoria, item.conta, nomeMeta(item.classificacao)]
+        const paciente = item.paciente_id ? pacientesPorId.get(item.paciente_id) : undefined
+        return [item.descricao, item.categoria, item.conta, nomeMeta(item.classificacao), paciente?.nome]
           .filter(Boolean)
           .some(texto => String(texto).toLowerCase().includes(termo))
       })
       .sort((a, b) => b.data_lancamento.localeCompare(a.data_lancamento))
-  }, [lancamentosMes, busca, filtroTipo])
+  }, [lancamentosMes, busca, filtroTipo, pacientesPorId])
 
   const opcoesCategoria = useMemo(() => {
     const tipo = formulario.tipo
@@ -516,6 +558,29 @@ export default function Financeiro() {
     return { filtradas, podeCriar: Boolean(termo) && !existeExata }
   }, [formulario.tipo, categoriasCriadas, buscaCategoria])
 
+  const opcoesConta = useMemo(() => {
+    const todas = Array.from(new Set([...CONTAS_PADRAO, ...contasCriadas]))
+    const termo = formulario.conta.trim().toLowerCase()
+    const filtradas = termo ? todas.filter(nome => nome.toLowerCase().includes(termo)) : todas
+    const existeExata = todas.some(nome => nome.toLowerCase() === termo)
+    return { filtradas, podeCriar: Boolean(termo) && !existeExata }
+  }, [contasCriadas, formulario.conta])
+
+  const pacientesFiltrados = useMemo(() => {
+    const termo = buscaPaciente.trim().toLowerCase()
+    const termoDigitos = buscaPaciente.replace(/\D/g, '')
+    if (!termo) return pacientes.slice(0, 30)
+    return pacientes
+      .filter(
+        paciente =>
+          paciente.nome.toLowerCase().includes(termo) ||
+          (termoDigitos.length >= 3 && paciente.cpf.replace(/\D/g, '').includes(termoDigitos))
+      )
+      .slice(0, 30)
+  }, [pacientes, buscaPaciente])
+
+  const pacienteSelecionado = formulario.pacienteId ? pacientesPorId.get(formulario.pacienteId) : undefined
+
   const datasRecorrencia = useMemo(() => {
     if (formulario.tipo !== 'despesa' || !formulario.recorrente || !formulario.recorrenciaFim) return []
     if (formulario.recorrenciaFim < formulario.data) return []
@@ -524,38 +589,10 @@ export default function Financeiro() {
 
   /* ---------------- Ações ---------------- */
 
-  const opcoesConta = (() => {
-    const todas = Array.from(new Set([...CONTAS_PADRAO, ...contasCriadas]))
-    const termo = formulario.conta.trim().toLowerCase()
-    const filtradas = termo ? todas.filter(nome => nome.toLowerCase().includes(termo)) : todas
-    const existeExata = todas.some(nome => nome.toLowerCase() === termo)
-    return { filtradas, podeCriar: Boolean(termo) && !existeExata }
-  })()
-
-  const escolherConta = (nome: string) => {
-    setFormulario(atual => ({ ...atual, conta: nome }))
-    setListaContasAberta(false)
-  }
-
-  const criarConta = () => {
-    const nome = formulario.conta.trim().replace(/\s+/g, ' ')
-    if (!nome) return
-    setContasCriadas(atual =>
-      atual.some(item => item.toLowerCase() === nome.toLowerCase()) ? atual : [...atual, nome]
-    )
-    escolherConta(nome)
-  }
-
-  const alternarAjuda = () => {
-    setAjudaAberta(atual => {
-      localStorage.setItem(CHAVE_AJUDA, atual ? '1' : '0')
-      return !atual
-    })
-  }
-
   const abrirModal = (tipo: TipoLancamento = 'despesa') => {
     setFormulario(formularioInicial(tipo))
     setBuscaCategoria('')
+    setBuscaPaciente('')
     setDetalhesAbertos(false)
     setErroFormulario('')
     setModalAberto(true)
@@ -565,6 +602,8 @@ export default function Financeiro() {
     if (salvando) return
     setModalAberto(false)
     setListaCategoriasAberta(false)
+    setListaContasAberta(false)
+    setListaPacientesAberta(false)
   }
 
   const alterarTipoFormulario = (tipo: TipoLancamento) => {
@@ -574,9 +613,11 @@ export default function Financeiro() {
       categoria: '',
       classificacao: tipo === 'receita' ? '' : atual.classificacao,
       recorrente: tipo === 'receita' ? false : atual.recorrente,
-      recorrenciaFim: tipo === 'receita' ? '' : atual.recorrenciaFim
+      recorrenciaFim: tipo === 'receita' ? '' : atual.recorrenciaFim,
+      pacienteId: tipo === 'despesa' ? '' : atual.pacienteId
     }))
     setBuscaCategoria('')
+    if (tipo === 'despesa') setBuscaPaciente('')
   }
 
   const alterarValor = (texto: string) => {
@@ -600,6 +641,42 @@ export default function Financeiro() {
         : { ...atual, [tipo]: [...atual[tipo], nome] }
     )
     escolherCategoria(nome)
+  }
+
+  const escolherConta = (nome: string) => {
+    setFormulario(atual => ({ ...atual, conta: nome }))
+    setListaContasAberta(false)
+  }
+
+  const criarConta = () => {
+    const nome = formulario.conta.trim().replace(/\s+/g, ' ')
+    if (!nome) return
+    setContasCriadas(atual =>
+      atual.some(item => item.toLowerCase() === nome.toLowerCase()) ? atual : [...atual, nome]
+    )
+    escolherConta(nome)
+  }
+
+  const escolherPaciente = (paciente: Paciente) => {
+    setFormulario(atual => ({
+      ...atual,
+      pacienteId: paciente.id,
+      descricao: atual.descricao.trim() ? atual.descricao : `Consulta - ${paciente.nome}`
+    }))
+    setBuscaPaciente('')
+    setListaPacientesAberta(false)
+  }
+
+  const removerPaciente = () => {
+    setFormulario(atual => ({ ...atual, pacienteId: '' }))
+    setBuscaPaciente('')
+  }
+
+  const alternarAjuda = () => {
+    setAjudaAberta(atual => {
+      localStorage.setItem(CHAVE_AJUDA, atual ? '1' : '0')
+      return !atual
+    })
   }
 
   const salvarLancamento = async (evento: FormEvent) => {
@@ -631,7 +708,8 @@ export default function Financeiro() {
       conta: formulario.conta.trim() || null,
       mes_referencia: mesParaData(formulario.mesReferencia),
       observacoes: formulario.observacoes.trim() || null,
-      ocultar_relatorios: formulario.ocultarRelatorios
+      ocultar_relatorios: formulario.ocultarRelatorios,
+      paciente_id: formulario.tipo === 'receita' && formulario.pacienteId ? formulario.pacienteId : null
     }
 
     const datas = recorrente ? gerarDatasRecorrentes(formulario.data, formulario.recorrenciaFim) : [formulario.data]
@@ -754,6 +832,13 @@ export default function Financeiro() {
   const abrirSeletor = () => {
     setAnoSeletor(mesSelecionado.getFullYear())
     setSeletorAberto(aberto => !aberto)
+  }
+
+  const abrirCategoriaNasTransacoes = (nome: string) => {
+    setBusca(nome === 'Sem categoria' ? '' : nome)
+    setFiltroTipo(tipoCategoria)
+    setPagina('transacoes')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   /* ---------------- Renderização ---------------- */
@@ -1046,7 +1131,7 @@ export default function Financeiro() {
                   <div className="fin-section-title">
                     <div>
                       <h2>Categorias</h2>
-                      <p>Distribuição no mês</p>
+                      <p>Distribuição no mês · clique para ver as transações</p>
                     </div>
                     <Wallet size={21} />
                   </div>
@@ -1080,12 +1165,7 @@ export default function Financeiro() {
                           type="button"
                           className="fin-category-row fin-category-link"
                           title={`Ver transações de ${item.nome}`}
-                          onClick={() => {
-                            setBusca(item.nome === 'Sem categoria' ? '' : item.nome)
-                            setFiltroTipo(tipoCategoria)
-                            setPagina('transacoes')
-                            window.scrollTo({ top: 0, behavior: 'smooth' })
-                          }}
+                          onClick={() => abrirCategoriaNasTransacoes(item.nome)}
                         >
                           <div className="fin-category-name">
                             <i style={{ background: item.cor }} />
@@ -1179,7 +1259,7 @@ export default function Financeiro() {
                   <Search size={17} />
                   <input
                     type="search"
-                    placeholder="Buscar por descrição, categoria ou conta"
+                    placeholder="Buscar por descrição, categoria, conta ou paciente"
                     value={busca}
                     onChange={evento => setBusca(evento.target.value)}
                   />
@@ -1224,6 +1304,7 @@ export default function Financeiro() {
                       <tbody>
                         {lancamentosFiltrados.map(item => {
                           const tipo = obterTipo(item.tipo)
+                          const paciente = item.paciente_id ? pacientesPorId.get(item.paciente_id) : undefined
                           return (
                             <tr key={item.id}>
                               <td>{formatarData(item.data_lancamento)}</td>
@@ -1231,11 +1312,19 @@ export default function Financeiro() {
                                 <div className="fin-description">
                                   {item.descricao}
                                   {item.recorrencia_id && (
-                                    <span className="fin-recurring-tag" title={item.recorrencia_fim ? `Até ${formatarData(item.recorrencia_fim)}` : 'Recorrente'}>
+                                    <span
+                                      className="fin-recurring-tag"
+                                      title={item.recorrencia_fim ? `Até ${formatarData(item.recorrencia_fim)}` : 'Recorrente'}
+                                    >
                                       <Repeat size={11} /> Recorrente
                                     </span>
                                   )}
                                 </div>
+                                {paciente && (
+                                  <small className="fin-table-sub fin-table-patient">
+                                    <UserRound size={11} /> {paciente.nome}
+                                  </small>
+                                )}
                                 {item.conta && <small className="fin-table-sub">{item.conta}</small>}
                               </td>
                               <td>
@@ -1324,10 +1413,14 @@ export default function Financeiro() {
                 </div>
               </div>
 
-              <button type="button" className="fin-primary-button fin-reserve-add" onClick={() => {
-                abrirModal('despesa')
-                setFormulario(atual => ({ ...atual, classificacao: ID_RESERVA, descricao: `Aporte - ${NOME_RESERVA}` }))
-              }}>
+              <button
+                type="button"
+                className="fin-primary-button fin-reserve-add"
+                onClick={() => {
+                  abrirModal('despesa')
+                  setFormulario(atual => ({ ...atual, classificacao: ID_RESERVA, descricao: `Aporte - ${NOME_RESERVA}` }))
+                }}
+              >
                 <Plus size={17} /> Registrar aporte na reserva
               </button>
             </section>
@@ -1416,11 +1509,12 @@ export default function Financeiro() {
                 {ajudaAberta && (
                   <ol>
                     <li>Escolha <strong>Entrada</strong> (dinheiro que entrou) ou <strong>Saída</strong> (dinheiro que saiu).</li>
+                    <li>Nas entradas, você pode <strong>vincular um paciente</strong> já cadastrado (busque pelo nome ou CPF).</li>
                     <li>Preencha <strong>valor</strong>, <strong>data</strong> e uma <strong>descrição</strong> curta.</li>
-                    <li>Em <strong>Categoria</strong>, escolha da lista ou digite um nome novo e pressione <strong>Enter</strong> para criar.</li>
+                    <li>Em <strong>Categoria</strong>, escolha da lista ou digite um nome novo e pressione <strong>Enter</strong>.</li>
                     <li>Nas saídas, marque a <strong>META</strong>. Use “{NOME_RESERVA}” para guardar dinheiro na reserva.</li>
                     <li>Contas fixas, como aluguel? Marque <strong>Despesa recorrente</strong> e escolha até quando repetir.</li>
-                    <li>Em <strong>Inserir detalhes</strong>, informe a conta usada (ex.: Pix, Conta PJ) e, se quiser, o mês de referência.</li>
+                    <li>Em <strong>Inserir detalhes</strong>, informe a conta usada (ex.: Pix, Conta PJ) e o mês de referência.</li>
                   </ol>
                 )}
               </div>
@@ -1441,6 +1535,91 @@ export default function Financeiro() {
                   Saída
                 </button>
               </div>
+
+              {formulario.tipo === 'receita' && (
+                <div className="fin-form-field">
+                  <span>Paciente (opcional)</span>
+
+                  {pacienteSelecionado ? (
+                    <div className="fin-patient-card">
+                      <div className="fin-patient-avatar"><UserRound size={18} /></div>
+                      <dl>
+                        <div>
+                          <dt>Nome completo</dt>
+                          <dd>{pacienteSelecionado.nome}</dd>
+                        </div>
+                        <div>
+                          <dt>CPF</dt>
+                          <dd>{formatarCPF(pacienteSelecionado.cpf)}</dd>
+                        </div>
+                        <div>
+                          <dt>Nascimento</dt>
+                          <dd>{formatarData(pacienteSelecionado.dataNascimento)}</dd>
+                        </div>
+                      </dl>
+                      <button type="button" className="fin-patient-remove" onClick={removerPaciente} aria-label="Remover paciente">
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="fin-category-picker">
+                      <input
+                        value={buscaPaciente}
+                        placeholder={pacientes.length ? 'Buscar paciente pelo nome ou CPF' : 'Nenhum paciente cadastrado'}
+                        disabled={!pacientes.length}
+                        onFocus={() => setListaPacientesAberta(true)}
+                        onClick={() => setListaPacientesAberta(true)}
+                        onBlur={() => window.setTimeout(() => setListaPacientesAberta(false), 150)}
+                        onChange={evento => {
+                          setBuscaPaciente(evento.target.value)
+                          setListaPacientesAberta(true)
+                        }}
+                        onKeyDown={evento => {
+                          if (evento.key === 'Enter') {
+                            evento.preventDefault()
+                            if (pacientesFiltrados[0]) escolherPaciente(pacientesFiltrados[0])
+                          }
+                        }}
+                      />
+
+                      <button
+                        type="button"
+                        className="fin-picker-arrow"
+                        tabIndex={-1}
+                        aria-label="Mostrar pacientes"
+                        disabled={!pacientes.length}
+                        onMouseDown={evento => evento.preventDefault()}
+                        onClick={() => setListaPacientesAberta(atual => !atual)}
+                      >
+                        <ChevronDown size={16} />
+                      </button>
+
+                      {listaPacientesAberta && pacientes.length > 0 && (
+                        <div className="fin-category-options">
+                          {pacientesFiltrados.map(paciente => (
+                            <button
+                              key={paciente.id}
+                              type="button"
+                              className="fin-patient-option"
+                              onMouseDown={evento => evento.preventDefault()}
+                              onClick={() => escolherPaciente(paciente)}
+                            >
+                              <strong>{paciente.nome}</strong>
+                              <small>
+                                CPF {formatarCPF(paciente.cpf)} · Nasc. {formatarData(paciente.dataNascimento)}
+                              </small>
+                            </button>
+                          ))}
+
+                          {!pacientesFiltrados.length && (
+                            <div className="fin-category-empty">Nenhum paciente encontrado.</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div className="fin-form-grid">
                 <label>
@@ -1478,7 +1657,11 @@ export default function Financeiro() {
                 <div className="fin-category-picker">
                   <input
                     value={buscaCategoria}
-                    placeholder={formulario.tipo === 'receita' ? 'Ex.: Consultas — escolha ou digite uma nova' : 'Ex.: Aluguel — escolha ou digite uma nova'}
+                    placeholder={
+                      formulario.tipo === 'receita'
+                        ? 'Ex.: Consultas — escolha ou digite uma nova'
+                        : 'Ex.: Aluguel — escolha ou digite uma nova'
+                    }
                     onFocus={() => setListaCategoriasAberta(true)}
                     onClick={() => setListaCategoriasAberta(true)}
                     onBlur={() => window.setTimeout(() => setListaCategoriasAberta(false), 150)}
@@ -1688,6 +1871,7 @@ export default function Financeiro() {
                         )}
                       </div>
                     </div>
+
                     <label>
                       <span>Mês de referência</span>
                       <input

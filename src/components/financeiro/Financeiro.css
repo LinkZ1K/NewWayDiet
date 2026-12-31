@@ -223,6 +223,12 @@
   display: none;
 }
 
+.fin-nav-item.fin-nav-icon-only,
+.fin-expanded .fin-nav-item.fin-nav-icon-only {
+  justify-content: center;
+  padding: 10px;
+}
+
 .fin-sidebar-bottom {
   display: flex;
   justify-content: center;
@@ -403,7 +409,7 @@
   background: var(--fin-primary-light);
 }
 
-/* Cards / indicadores */
+/* Cards / indicadores (sempre na mesma linha no desktop) */
 .fin-card {
   min-width: 0;
   background: #fff;
@@ -423,6 +429,8 @@
   min-width: 0;
   min-height: 165px;
   padding: 21px 19px;
+  display: flex;
+  flex-direction: column;
 }
 
 .fin-card-title {
@@ -473,6 +481,41 @@
 
 .fin-dark {
   color: var(--fin-text);
+}
+
+/* Linha "Na reserva de segurança" no resultado operacional */
+.fin-card-extra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--fin-border);
+  font-size: 12px;
+  color: var(--fin-muted);
+}
+
+.fin-indicator p+.fin-card-extra {
+  margin-top: 12px;
+}
+
+.fin-card-extra span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.fin-card-extra svg {
+  color: var(--fin-purple);
+  flex-shrink: 0;
+}
+
+.fin-card-extra strong {
+  color: var(--fin-purple);
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
 }
 
 /* Card Reserva de segurança */
@@ -653,7 +696,7 @@
 .fin-category-list {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 10px;
 }
 
 .fin-category-row {
@@ -662,6 +705,20 @@
   align-items: center;
   gap: 10px;
   font-size: 12px;
+}
+
+.fin-category-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 8px;
+  border-radius: 9px;
+  text-align: left;
+  color: inherit;
+}
+
+.fin-category-link:hover {
+  background: #fff5d9;
 }
 
 .fin-category-name {
@@ -766,8 +823,26 @@
   background: var(--fin-green);
 }
 
-.fin-chart-bar.despesa {
+.fin-chart-stack {
+  width: min(35%,32px);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px 6px 0 0;
+  overflow: hidden;
+}
+
+.fin-chart-segment {
+  flex-basis: 0;
+  min-height: 0;
+}
+
+.fin-chart-segment.despesa {
   background: var(--fin-red);
+}
+
+.fin-chart-segment.reserva {
+  background: var(--fin-purple);
 }
 
 .fin-chart-group>span {
@@ -781,6 +856,7 @@
 .fin-chart-legend {
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
   gap: 24px;
   margin-top: 50px;
 }
@@ -804,6 +880,10 @@
 
 .fin-chart-legend i.despesa {
   background: var(--fin-red);
+}
+
+.fin-chart-legend i.reserva {
+  background: var(--fin-purple);
 }
 
 .fin-text-link {
@@ -902,7 +982,6 @@
 .fin-table-heading h2 {
   margin: 0;
   font-size: 16px;
-  text-transform: none;
 }
 
 .fin-table-heading span {
@@ -957,6 +1036,13 @@
   margin-top: 3px;
   font-size: 11px;
   color: var(--fin-muted);
+}
+
+.fin-table-patient {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fin-primary-dark);
 }
 
 .fin-recurring-tag {
@@ -1270,9 +1356,99 @@
   outline: none;
 }
 
-/* Categoria: buscar ou criar */
+.fin-form-field input:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.fin-form-grid .fin-field-in-grid {
+  margin-bottom: 18px;
+}
+
+.fin-field-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--fin-muted);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* Ajuda do lançamento */
+.fin-help {
+  margin-bottom: 18px;
+  border: 1px solid #f1e2b3;
+  border-radius: 12px;
+  background: #fffbef;
+}
+
+.fin-help-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8a6510;
+  text-align: left;
+}
+
+.fin-help-toggle span {
+  flex: 1;
+}
+
+.fin-help-toggle svg:last-child {
+  transition: transform .2s;
+}
+
+.fin-help.open .fin-help-toggle svg:last-child {
+  transform: rotate(180deg);
+}
+
+.fin-help ol {
+  margin: 0;
+  padding: 0 16px 13px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a4a4a;
+}
+
+/* Dropdowns: categoria, conta e paciente */
 .fin-category-picker {
   position: relative;
+}
+
+.fin-category-picker input {
+  padding-right: 40px;
+}
+
+.fin-picker-arrow {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #777;
+}
+
+.fin-picker-arrow:hover {
+  background: #f0f1f1;
+}
+
+.fin-picker-arrow:disabled {
+  opacity: .4;
+  cursor: not-allowed;
 }
 
 .fin-category-options {
@@ -1280,7 +1456,7 @@
   left: 0;
   right: 0;
   top: calc(100% + 4px);
-  max-height: 220px;
+  max-height: 240px;
   overflow-y: auto;
   background: #fff;
   border: 1px solid var(--fin-border);
@@ -1332,6 +1508,91 @@
   color: var(--fin-muted);
   text-transform: none;
   letter-spacing: normal;
+}
+
+.fin-category-options .fin-patient-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.fin-patient-option strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.fin-patient-option small {
+  font-size: 11px;
+  color: var(--fin-muted);
+}
+
+/* Paciente vinculado */
+.fin-patient-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 44px 13px 14px;
+  border: 1px solid #bfe6d5;
+  border-radius: 12px;
+  background: var(--fin-primary-light);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.fin-patient-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: var(--fin-primary);
+  flex-shrink: 0;
+}
+
+.fin-patient-card dl {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 10px;
+  margin: 0;
+}
+
+.fin-patient-card dt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--fin-primary-dark);
+  text-transform: uppercase;
+  letter-spacing: .3px;
+  margin-bottom: 3px;
+}
+
+.fin-patient-card dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1d2b25;
+  overflow-wrap: anywhere;
+}
+
+.fin-patient-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #4b6b5f;
+}
+
+.fin-patient-remove:hover {
+  background: #fff;
+  color: var(--fin-red);
 }
 
 /* Metas (chips) */
@@ -1508,27 +1769,6 @@
   margin-bottom: 14px;
 }
 
-.fin-form-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 11px;
-  background: var(--fin-primary-light);
-  color: var(--fin-primary-dark);
-  margin-bottom: 22px;
-}
-
-.fin-form-note svg {
-  flex-shrink: 0;
-}
-
-.fin-form-note p {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
 .fin-modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -1603,160 +1843,6 @@
   margin: 0 0 14px;
   font-size: 12px;
   color: var(--fin-primary-dark);
-}
-
-/* Despesas: linha com aportes na Reserva de segurança */
-.fin-card-extra{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;padding-top:10px;border-top:1px dashed var(--fin-border);font-size:12px;color:var(--fin-muted)}
-.fin-card-extra span{display:flex;align-items:center;gap:5px}
-.fin-card-extra svg{color:var(--fin-purple);flex-shrink:0}
-.fin-card-extra strong{color:var(--fin-purple);font-size:12px;font-weight:750;white-space:nowrap}
-
-/* Histórico: despesas + reserva empilhadas */
-.fin-chart-stack {
-  width: min(35%,32px);
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border-radius: 6px 6px 0 0;
-  overflow: hidden;
-}
-
-.fin-chart-segment {
-  flex-basis: 0;
-  min-height: 0;
-}
-
-.fin-chart-segment.despesa {
-  background: var(--fin-red);
-}
-
-.fin-chart-segment.reserva {
-  background: var(--fin-purple);
-}
-
-.fin-chart-legend i.reserva {
-  background: var(--fin-purple);
-}
-
-/* Cards de indicadores sempre na mesma linha no desktop */
-.fin-indicators {
-  grid-template-columns: repeat(4,minmax(0,1fr));
-}
-
-.fin-indicator {
-  display: flex;
-  flex-direction: column;
-}
-
-.fin-indicator .fin-card-extra {
-  margin-top: auto;
-}
-
-.fin-indicator p + .fin-card-extra {
-  margin-top: 12px;
-}
-
-/* Ajuda do lançamento, setas de dropdown e dicas */
-.fin-help {
-  margin-bottom: 18px;
-  border: 1px solid #f1e2b3;
-  border-radius: 12px;
-  background: #fffbef;
-}
-
-.fin-help-toggle {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border: 0;
-  background: transparent;
-  padding: 11px 14px;
-  font-size: 13px;
-  font-weight: 650;
-  color: #8a6510;
-  text-align: left;
-}
-
-.fin-help-toggle span {
-  flex: 1;
-}
-
-.fin-help-toggle svg:last-child {
-  transition: transform .2s;
-}
-
-.fin-help.open .fin-help-toggle svg:last-child {
-  transform: rotate(180deg);
-}
-
-.fin-help ol {
-  margin: 0;
-  padding: 0 16px 13px 32px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: #4a4a4a;
-}
-
-.fin-category-picker input {
-  padding-right: 40px;
-}
-
-.fin-picker-arrow {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #777;
-}
-
-.fin-picker-arrow:hover {
-  background: #f0f1f1;
-}
-
-.fin-field-hint {
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--fin-muted);
-  text-transform: none;
-  letter-spacing: normal;
-}
-
-.fin-form-grid .fin-field-in-grid {
-  margin-bottom: 18px;
-}
-
-/* Categorias clicáveis e Open Finance */
-.fin-category-link {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 6px 8px;
-  margin: -6px -8px;
-  width: calc(100% + 16px);
-  border-radius: 9px;
-  text-align: left;
-  color: inherit;
-}
-
-.fin-category-link:hover {
-  background: #fff5d9;
-}
-
-.fin-nav-item.fin-nav-icon-only,
-.fin-expanded .fin-nav-item.fin-nav-icon-only {
-  justify-content: center;
-  padding: 10px;
 }
 
 /* Avisos */
@@ -1944,6 +2030,9 @@
   .fin-recurrence-end label {
     max-width: none;
   }
+  .fin-patient-card dl {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media(max-width:500px) {
@@ -1951,7 +2040,8 @@
     font-size: 11px;
   }
   .fin-indicator p,
-  .fin-reserve-meta {
+  .fin-reserve-meta,
+  .fin-card-extra {
     font-size: 11px;
   }
   .fin-calendar-summary {
