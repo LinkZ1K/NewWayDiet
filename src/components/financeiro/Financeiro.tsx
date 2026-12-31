@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronsRight,
   Info,
+  Landmark,
   LayoutDashboard,
   Lightbulb,
   List,
@@ -117,6 +118,22 @@ const METAS_DESPESA = [
 const CORES_CATEGORIAS = ['#087f5b', '#f4c451', '#6b56cf', '#2563eb', '#dc2626', '#0ea5e9', '#f97316', '#14b8a6', '#a855f7', '#64748b']
 
 const CHAVE_CATEGORIAS = 'smartdiet_categorias_financeiras'
+const CHAVE_CONTAS = 'smartdiet_contas_financeiras'
+const CHAVE_AJUDA = 'smartdiet_ajuda_lancamento_oculta'
+
+const CONTAS_PADRAO = ['Conta PJ', 'Conta PF', 'Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito']
+
+const lerContasCriadas = (): string[] => {
+  try {
+    const dados = JSON.parse(localStorage.getItem(CHAVE_CONTAS) || '[]')
+    return Array.isArray(dados) ? dados.filter(item => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/* Converte "2026-12" (input month) para "2026-12-01" (coluna date do Supabase) */
+const mesParaData = (mes: string) => (/^\d{4}-\d{2}$/.test(mes) ? `${mes}-01` : mes || null)
 const MAX_RECORRENCIAS = 120
 
 /* =========================================================
@@ -268,6 +285,10 @@ export default function Financeiro() {
   const [buscaCategoria, setBuscaCategoria] = useState('')
   const [listaCategoriasAberta, setListaCategoriasAberta] = useState(false)
 
+  const [contasCriadas, setContasCriadas] = useState<string[]>(lerContasCriadas)
+  const [listaContasAberta, setListaContasAberta] = useState(false)
+  const [ajudaAberta, setAjudaAberta] = useState(() => localStorage.getItem(CHAVE_AJUDA) !== '1')
+
   const [feedbackAberto, setFeedbackAberto] = useState(false)
   const [tipoFeedback, setTipoFeedback] = useState<TipoFeedback>('ideia')
   const [mensagemFeedback, setMensagemFeedback] = useState('')
@@ -322,6 +343,10 @@ export default function Financeiro() {
   useEffect(() => {
     localStorage.setItem(CHAVE_CATEGORIAS, JSON.stringify(categoriasCriadas))
   }, [categoriasCriadas])
+
+  useEffect(() => {
+    localStorage.setItem(CHAVE_CONTAS, JSON.stringify(contasCriadas))
+  }, [contasCriadas])
 
   useEffect(() => {
     if (!aviso) return
@@ -499,6 +524,35 @@ export default function Financeiro() {
 
   /* ---------------- Ações ---------------- */
 
+  const opcoesConta = (() => {
+    const todas = Array.from(new Set([...CONTAS_PADRAO, ...contasCriadas]))
+    const termo = formulario.conta.trim().toLowerCase()
+    const filtradas = termo ? todas.filter(nome => nome.toLowerCase().includes(termo)) : todas
+    const existeExata = todas.some(nome => nome.toLowerCase() === termo)
+    return { filtradas, podeCriar: Boolean(termo) && !existeExata }
+  })()
+
+  const escolherConta = (nome: string) => {
+    setFormulario(atual => ({ ...atual, conta: nome }))
+    setListaContasAberta(false)
+  }
+
+  const criarConta = () => {
+    const nome = formulario.conta.trim().replace(/\s+/g, ' ')
+    if (!nome) return
+    setContasCriadas(atual =>
+      atual.some(item => item.toLowerCase() === nome.toLowerCase()) ? atual : [...atual, nome]
+    )
+    escolherConta(nome)
+  }
+
+  const alternarAjuda = () => {
+    setAjudaAberta(atual => {
+      localStorage.setItem(CHAVE_AJUDA, atual ? '1' : '0')
+      return !atual
+    })
+  }
+
   const abrirModal = (tipo: TipoLancamento = 'despesa') => {
     setFormulario(formularioInicial(tipo))
     setBuscaCategoria('')
@@ -575,7 +629,7 @@ export default function Financeiro() {
       categoria,
       classificacao: formulario.tipo === 'despesa' && formulario.classificacao ? formulario.classificacao : null,
       conta: formulario.conta.trim() || null,
-      mes_referencia: formulario.mesReferencia || null,
+      mes_referencia: mesParaData(formulario.mesReferencia),
       observacoes: formulario.observacoes.trim() || null,
       ocultar_relatorios: formulario.ocultarRelatorios
     }
@@ -608,6 +662,13 @@ export default function Financeiro() {
         atual[formulario.tipo].some(item => item.toLowerCase() === categoria.toLowerCase())
           ? atual
           : { ...atual, [formulario.tipo]: [...atual[formulario.tipo], categoria] }
+      )
+    }
+
+    const contaDigitada = formulario.conta.trim()
+    if (contaDigitada && !CONTAS_PADRAO.includes(contaDigitada)) {
+      setContasCriadas(atual =>
+        atual.some(item => item.toLowerCase() === contaDigitada.toLowerCase()) ? atual : [...atual, contaDigitada]
       )
     }
 
@@ -775,6 +836,16 @@ export default function Financeiro() {
                 </button>
               )
             })}
+
+            <button
+              type="button"
+              className="fin-nav-item fin-nav-icon-only"
+              onClick={() => setAviso('Open Finance: em desenvolvimento. Em breve você poderá conectar suas contas bancárias.')}
+              title="Open Finance (em desenvolvimento)"
+              aria-label="Open Finance (em desenvolvimento)"
+            >
+              <Landmark />
+            </button>
 
             <div className="fin-menu-divider" />
 
@@ -1004,7 +1075,18 @@ export default function Financeiro() {
                   ) : (
                     <div className="fin-category-list">
                       {categorias.lista.map(item => (
-                        <div key={item.nome} className="fin-category-row">
+                        <button
+                          key={item.nome}
+                          type="button"
+                          className="fin-category-row fin-category-link"
+                          title={`Ver transações de ${item.nome}`}
+                          onClick={() => {
+                            setBusca(item.nome === 'Sem categoria' ? '' : item.nome)
+                            setFiltroTipo(tipoCategoria)
+                            setPagina('transacoes')
+                            window.scrollTo({ top: 0, behavior: 'smooth' })
+                          }}
+                        >
                           <div className="fin-category-name">
                             <i style={{ background: item.cor }} />
                             {item.nome}
@@ -1014,7 +1096,7 @@ export default function Financeiro() {
                           </div>
                           <strong>{moeda(item.valor)}</strong>
                           <small>{item.percentual.toFixed(0)}%</small>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -1324,6 +1406,25 @@ export default function Financeiro() {
             </div>
 
             <form onSubmit={salvarLancamento} noValidate>
+              <div className={`fin-help ${ajudaAberta ? 'open' : ''}`}>
+                <button type="button" className="fin-help-toggle" onClick={alternarAjuda} aria-expanded={ajudaAberta}>
+                  <Info size={15} />
+                  <span>Como fazer um lançamento</span>
+                  <ChevronDown size={15} />
+                </button>
+
+                {ajudaAberta && (
+                  <ol>
+                    <li>Escolha <strong>Entrada</strong> (dinheiro que entrou) ou <strong>Saída</strong> (dinheiro que saiu).</li>
+                    <li>Preencha <strong>valor</strong>, <strong>data</strong> e uma <strong>descrição</strong> curta.</li>
+                    <li>Em <strong>Categoria</strong>, escolha da lista ou digite um nome novo e pressione <strong>Enter</strong> para criar.</li>
+                    <li>Nas saídas, marque a <strong>META</strong>. Use “{NOME_RESERVA}” para guardar dinheiro na reserva.</li>
+                    <li>Contas fixas, como aluguel? Marque <strong>Despesa recorrente</strong> e escolha até quando repetir.</li>
+                    <li>Em <strong>Inserir detalhes</strong>, informe a conta usada (ex.: Pix, Conta PJ) e, se quiser, o mês de referência.</li>
+                  </ol>
+                )}
+              </div>
+
               <div className="fin-type-selector">
                 <button
                   type="button"
@@ -1377,8 +1478,9 @@ export default function Financeiro() {
                 <div className="fin-category-picker">
                   <input
                     value={buscaCategoria}
-                    placeholder="Buscar ou criar categoria..."
+                    placeholder={formulario.tipo === 'receita' ? 'Ex.: Consultas — escolha ou digite uma nova' : 'Ex.: Aluguel — escolha ou digite uma nova'}
                     onFocus={() => setListaCategoriasAberta(true)}
+                    onClick={() => setListaCategoriasAberta(true)}
                     onBlur={() => window.setTimeout(() => setListaCategoriasAberta(false), 150)}
                     onChange={evento => {
                       setBuscaCategoria(evento.target.value)
@@ -1393,6 +1495,17 @@ export default function Financeiro() {
                       }
                     }}
                   />
+
+                  <button
+                    type="button"
+                    className="fin-picker-arrow"
+                    tabIndex={-1}
+                    aria-label="Mostrar categorias"
+                    onMouseDown={evento => evento.preventDefault()}
+                    onClick={() => setListaCategoriasAberta(atual => !atual)}
+                  >
+                    <ChevronDown size={16} />
+                  </button>
 
                   {listaCategoriasAberta && (
                     <div className="fin-category-options">
@@ -1426,6 +1539,7 @@ export default function Financeiro() {
                     </div>
                   )}
                 </div>
+                <small className="fin-field-hint">Não achou? Digite o nome e pressione Enter para criar a sua categoria.</small>
               </div>
 
               {formulario.tipo === 'despesa' && (
@@ -1512,14 +1626,68 @@ export default function Financeiro() {
               {detalhesAbertos && (
                 <div className="fin-details">
                   <div className="fin-form-grid">
-                    <label>
+                    <div className="fin-form-field fin-field-in-grid">
                       <span>Conta</span>
-                      <input
-                        value={formulario.conta}
-                        placeholder="Ex.: Conta PJ"
-                        onChange={evento => setFormulario(atual => ({ ...atual, conta: evento.target.value }))}
-                      />
-                    </label>
+                      <div className="fin-category-picker">
+                        <input
+                          value={formulario.conta}
+                          placeholder="Escolha ou digite uma conta"
+                          onFocus={() => setListaContasAberta(true)}
+                          onClick={() => setListaContasAberta(true)}
+                          onBlur={() => window.setTimeout(() => setListaContasAberta(false), 150)}
+                          onChange={evento => {
+                            setFormulario(atual => ({ ...atual, conta: evento.target.value }))
+                            setListaContasAberta(true)
+                          }}
+                          onKeyDown={evento => {
+                            if (evento.key === 'Enter') {
+                              evento.preventDefault()
+                              if (opcoesConta.podeCriar) criarConta()
+                              else if (opcoesConta.filtradas[0]) escolherConta(opcoesConta.filtradas[0])
+                            }
+                          }}
+                        />
+
+                        <button
+                          type="button"
+                          className="fin-picker-arrow"
+                          tabIndex={-1}
+                          aria-label="Mostrar contas"
+                          onMouseDown={evento => evento.preventDefault()}
+                          onClick={() => setListaContasAberta(atual => !atual)}
+                        >
+                          <ChevronDown size={16} />
+                        </button>
+
+                        {listaContasAberta && (
+                          <div className="fin-category-options">
+                            {opcoesConta.filtradas.map(nome => (
+                              <button
+                                key={nome}
+                                type="button"
+                                className={formulario.conta === nome ? 'selected' : ''}
+                                onMouseDown={evento => evento.preventDefault()}
+                                onClick={() => escolherConta(nome)}
+                              >
+                                {nome}
+                                {formulario.conta === nome && <Check size={14} />}
+                              </button>
+                            ))}
+
+                            {opcoesConta.podeCriar && (
+                              <button
+                                type="button"
+                                className="fin-category-create"
+                                onMouseDown={evento => evento.preventDefault()}
+                                onClick={criarConta}
+                              >
+                                <Plus size={14} /> Criar “{formulario.conta.trim()}”
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     <label>
                       <span>Mês de referência</span>
                       <input

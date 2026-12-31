@@ -1656,6 +1656,109 @@
   margin-top: 12px;
 }
 
+/* Ajuda do lançamento, setas de dropdown e dicas */
+.fin-help {
+  margin-bottom: 18px;
+  border: 1px solid #f1e2b3;
+  border-radius: 12px;
+  background: #fffbef;
+}
+
+.fin-help-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #8a6510;
+  text-align: left;
+}
+
+.fin-help-toggle span {
+  flex: 1;
+}
+
+.fin-help-toggle svg:last-child {
+  transition: transform .2s;
+}
+
+.fin-help.open .fin-help-toggle svg:last-child {
+  transform: rotate(180deg);
+}
+
+.fin-help ol {
+  margin: 0;
+  padding: 0 16px 13px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a4a4a;
+}
+
+.fin-category-picker input {
+  padding-right: 40px;
+}
+
+.fin-picker-arrow {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #777;
+}
+
+.fin-picker-arrow:hover {
+  background: #f0f1f1;
+}
+
+.fin-field-hint {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--fin-muted);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.fin-form-grid .fin-field-in-grid {
+  margin-bottom: 18px;
+}
+
+/* Categorias clicáveis e Open Finance */
+.fin-category-link {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 6px 8px;
+  margin: -6px -8px;
+  width: calc(100% + 16px);
+  border-radius: 9px;
+  text-align: left;
+  color: inherit;
+}
+
+.fin-category-link:hover {
+  background: #fff5d9;
+}
+
+.fin-nav-item.fin-nav-icon-only,
+.fin-expanded .fin-nav-item.fin-nav-icon-only {
+  justify-content: center;
+  padding: 10px;
+}
+
 /* Avisos */
 .fin-notice,
 .fin-error {
