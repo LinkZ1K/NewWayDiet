@@ -1,16 +1,42 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import type { User } from '@supabase/supabase-js'
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import {
-  ArrowDownLeft, ArrowLeft, ArrowLeftRight, ArrowRight, ArrowUpRight,
-  BarChart3, CalendarDays, ChevronLeft, ChevronRight, CircleHelp,
-  ClipboardList, Home, Landmark, Menu, PiggyBank, Plus, Search,
-  ShieldCheck, Tag, Trash2, Wallet, X
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  Bug,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  Info,
+  LayoutDashboard,
+  Lightbulb,
+  List,
+  PiggyBank,
+  Plus,
+  Repeat,
+  Scale,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Wallet,
+  X
 } from 'lucide-react'
 import { supabase } from '../../Lib/supabase'
 import './Financeiro.css'
 
+/* =========================================================
+   Tipos
+   ========================================================= */
+
 type TipoLancamento = 'receita' | 'despesa'
 type PaginaFinanceira = 'inicio' | 'transacoes' | 'reserva'
+type TipoFeedback = 'ideia' | 'bug'
+type PeriodoHistorico = 6 | 12
+
 type Lancamento = {
   id: string
   profissional_id: string
@@ -19,457 +45,1527 @@ type Lancamento = {
   valor: number
   data_lancamento: string
   categoria: string | null
-  criado_em?: string
+  criado_em?: string | null
+  classificacao?: string | null
+  conta?: string | null
+  mes_referencia?: string | null
+  observacoes?: string | null
+  ocultar_relatorios?: boolean | null
+  recorrente?: boolean | null
+  recorrencia_id?: string | null
+  recorrencia_fim?: string | null
 }
+
 type Formulario = {
   tipo: TipoLancamento
-  valor: string
+  valorCentavos: string
   data: string
   descricao: string
   categoria: string
+  classificacao: string
+  recorrente: boolean
+  recorrenciaFim: string
+  conta: string
+  mesReferencia: string
+  observacoes: string
+  ocultarRelatorios: boolean
 }
-type Totais = { receitas: number; despesas: number }
 
-const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
-const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
-const CATEGORIAS_RECEITAS = ['Consultas', 'Acompanhamentos', 'Planos nutricionais', 'Palestras', 'Cursos', 'Outros recebimentos']
-const CATEGORIAS_DESPESAS = ['Aluguel', 'Energia e água', 'Internet e telefone', 'Softwares', 'Materiais', 'Marketing', 'Impostos', 'Contabilidade', 'Equipamentos', 'Educação profissional', 'Outras despesas']
-const CATEGORIAS_ESSENCIAIS = new Set(['Aluguel', 'Energia e água', 'Internet e telefone', 'Softwares', 'Impostos', 'Contabilidade'].map(x => x.toLowerCase()))
-const CORES = ['#159b78', '#f2bd4c', '#6c5bd4', '#3b82f6', '#f97316']
+type Totais = {
+  receitas: number
+  despesas: number
+}
 
-function moeda(valor: number): string {
-  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number.isFinite(valor) ? valor : 0)
+type CategoriasCriadas = Record<TipoLancamento, string[]>
+
+/* =========================================================
+   Constantes
+   ========================================================= */
+
+const NOME_RESERVA = 'Reserva de segurança'
+const ID_RESERVA = 'reserva_seguranca'
+/* Mantém compatibilidade com lançamentos salvos com o nome antigo */
+const IDS_RESERVA = new Set([ID_RESERVA, 'reserva_emergencia'])
+
+const MESES = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
+]
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+const DIAS_SEMANA = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
+
+const CATEGORIAS_PADRAO: Record<TipoLancamento, string[]> = {
+  receita: ['Consultas', 'Planos de acompanhamento', 'Retornos', 'Cursos e palestras', 'Parcerias', 'Outros'],
+  despesa: [
+    'Aluguel', 'Contas de consumo', 'Internet e telefone', 'Softwares e assinaturas',
+    'Marketing', 'Impostos', 'Materiais', 'Transporte', 'Educação', 'Outros'
+  ]
 }
-function dataLocal(data: Date): string {
-  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}-${String(data.getDate()).padStart(2, '0')}`
+
+const CATEGORIAS_ESSENCIAIS = new Set([
+  'aluguel', 'contas de consumo', 'internet e telefone', 'softwares e assinaturas', 'impostos', 'materiais'
+])
+
+const METAS_DESPESA = [
+  { id: '', nome: 'Sem meta', cor: '' },
+  { id: ID_RESERVA, nome: NOME_RESERVA, cor: '#6b56cf' },
+  { id: 'custos_fixos', nome: 'Custos fixos', cor: '#2563eb' },
+  { id: 'metas', nome: 'Metas', cor: '#8b1a8b' },
+  { id: 'conhecimento', nome: 'Conhecimento', cor: '#eab308' }
+]
+
+const CORES_CATEGORIAS = ['#087f5b', '#f4c451', '#6b56cf', '#2563eb', '#dc2626', '#0ea5e9', '#f97316', '#14b8a6', '#a855f7', '#64748b']
+
+const CHAVE_CATEGORIAS = 'smartdiet_categorias_financeiras'
+const MAX_RECORRENCIAS = 120
+
+/* =========================================================
+   Funções auxiliares
+   ========================================================= */
+
+const moeda = (valor: number) =>
+  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number.isFinite(valor) ? valor : 0)
+
+const moedaCurta = (valor: number) => {
+  const abs = Math.abs(valor)
+  if (abs >= 1000) return `${(valor / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k`
+  return valor.toLocaleString('pt-BR', { maximumFractionDigits: 0 })
 }
-function dataBrasileira(data: string): string {
-  const partes = data.split('-')
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : data
+
+const doisDigitos = (n: number) => String(n).padStart(2, '0')
+
+const chaveMes = (data: Date) => `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}`
+
+const alterarMes = (data: Date, quantidade: number) =>
+  new Date(data.getFullYear(), data.getMonth() + quantidade, 1)
+
+const dataISO = (data: Date) =>
+  `${data.getFullYear()}-${doisDigitos(data.getMonth() + 1)}-${doisDigitos(data.getDate())}`
+
+const hojeISO = () => dataISO(new Date())
+
+const formatarData = (iso: string) => {
+  const [ano, mes, dia] = iso.slice(0, 10).split('-')
+  return `${dia}/${mes}/${ano}`
 }
-function alterarMes(data: Date, quantidade: number): Date {
-  return new Date(data.getFullYear(), data.getMonth() + quantidade, 1)
+
+const obterTipo = (tipo: string | null | undefined): TipoLancamento => {
+  const valor = (tipo || '').toLowerCase()
+  return valor.includes('receita') || valor.includes('entrada') ? 'receita' : 'despesa'
 }
-function chaveMes(data: Date): string {
-  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, '0')}`
+
+const valorAbsoluto = (item: Lancamento) => Math.abs(Number(item.valor) || 0)
+
+const somarLancamentos = (lista: Lancamento[]): Totais =>
+  lista.reduce<Totais>(
+    (totais, item) => {
+      if (item.ocultar_relatorios) return totais
+      if (obterTipo(item.tipo) === 'receita') totais.receitas += valorAbsoluto(item)
+      else totais.despesas += valorAbsoluto(item)
+      return totais
+    },
+    { receitas: 0, despesas: 0 }
+  )
+
+const centavosParaNumero = (centavos: string) => (Number(centavos || '0') || 0) / 100
+
+const formatarCentavos = (centavos: string) => moeda(centavosParaNumero(centavos))
+
+const gerarId = () => {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID()
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`
 }
-function obterTipo(tipo: string): TipoLancamento | null {
-  const t = tipo.trim().toLowerCase()
-  if (t === 'receita' || t === 'entrada') return 'receita'
-  if (t === 'despesa' || t === 'saida' || t === 'saída') return 'despesa'
-  return null
+
+/* Gera as datas mensais de uma recorrência, mantendo o dia (ajustado ao fim do mês) */
+const gerarDatasRecorrentes = (inicioISO: string, fimISO: string) => {
+  const [ano, mes, dia] = inicioISO.split('-').map(Number)
+  const fim = new Date(`${fimISO}T00:00:00`)
+  const datas: string[] = []
+
+  for (let i = 0; i < MAX_RECORRENCIAS; i++) {
+    const ultimoDia = new Date(ano, mes - 1 + i + 1, 0).getDate()
+    const data = new Date(ano, mes - 1 + i, Math.min(dia, ultimoDia))
+    if (data > fim) break
+    datas.push(dataISO(data))
+  }
+
+  return datas
 }
-function somarLancamentos(lancamentos: Lancamento[]): Totais {
-  return lancamentos.reduce<Totais>((total, lancamento) => {
-    const tipo = obterTipo(lancamento.tipo)
-    const valor = Math.abs(Number(lancamento.valor) || 0)
-    if (tipo === 'receita') total.receitas += valor
-    if (tipo === 'despesa') total.despesas += valor
-    return total
-  }, { receitas: 0, despesas: 0 })
+
+const lerCategoriasCriadas = (): CategoriasCriadas => {
+  try {
+    const salvo = localStorage.getItem(CHAVE_CATEGORIAS)
+    if (!salvo) return { receita: [], despesa: [] }
+    const dados = JSON.parse(salvo) as Partial<CategoriasCriadas>
+    return {
+      receita: Array.isArray(dados.receita) ? dados.receita : [],
+      despesa: Array.isArray(dados.despesa) ? dados.despesa : []
+    }
+  } catch {
+    return { receita: [], despesa: [] }
+  }
 }
-function obterNome(usuario: User | null): string {
-  if (!usuario) return 'Profissional'
-  const m = usuario.user_metadata || {}
-  const nome = String(m.primeiro_nome ?? m.first_name ?? m.nome ?? m.full_name ?? 'Profissional').trim()
-  return nome.split(' ')[0] || 'Profissional'
+
+const nomeMeta = (id?: string | null) => {
+  if (!id) return ''
+  if (IDS_RESERVA.has(id)) return NOME_RESERVA
+  return METAS_DESPESA.find(meta => meta.id === id)?.nome || ''
 }
-function formularioInicial(): Formulario {
-  return { tipo: 'despesa', valor: '', data: dataLocal(new Date()), descricao: '', categoria: '' }
-}
+
+const formularioInicial = (tipo: TipoLancamento = 'despesa'): Formulario => ({
+  tipo,
+  valorCentavos: '',
+  data: hojeISO(),
+  descricao: '',
+  categoria: '',
+  classificacao: '',
+  recorrente: false,
+  recorrenciaFim: '',
+  conta: '',
+  mesReferencia: '',
+  observacoes: '',
+  ocultarRelatorios: false
+})
+
+const COLUNAS =
+  'id, profissional_id, tipo, descricao, valor, data_lancamento, categoria, criado_em, classificacao, conta, mes_referencia, observacoes, ocultar_relatorios, recorrente, recorrencia_id, recorrencia_fim'
+
+/* =========================================================
+   Componente
+   ========================================================= */
 
 export default function Financeiro() {
-  const [usuario, setUsuario] = useState<User | null>(null)
   const [carregando, setCarregando] = useState(true)
-  const [salvando, setSalvando] = useState(false)
-  const [excluindoId, setExcluindoId] = useState<string | null>(null)
+  const [usuarioId, setUsuarioId] = useState<string | null>(null)
+  const [nomeUsuario, setNomeUsuario] = useState('')
+  const [lancamentos, setLancamentos] = useState<Lancamento[]>([])
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
-  const [menuExpandido, setMenuExpandido] = useState(true)
-  const [pagina, setPagina] = useState<PaginaFinanceira>('inicio')
-  const [mesSelecionado, setMesSelecionado] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const [periodoGrafico, setPeriodoGrafico] = useState<3 | 6 | 12>(6)
-  const [tipoCategoria, setTipoCategoria] = useState<TipoLancamento>('despesa')
-  const [lancamentos, setLancamentos] = useState<Lancamento[]>([])
-  const [pesquisa, setPesquisa] = useState('')
-  const [filtroTipo, setFiltroTipo] = useState('todos')
-  const [modalAberto, setModalAberto] = useState(false)
-  const [formulario, setFormulario] = useState<Formulario>(formularioInicial)
 
-  const carregarLancamentos = useCallback(async (idUsuario: string): Promise<Lancamento[]> => {
-    const registros: Lancamento[] = []
-    const tamanhoPagina = 1000
-    for (let paginaAtual = 0; ; paginaAtual++) {
-      const inicio = paginaAtual * tamanhoPagina
-      const { data, error } = await supabase
-        .from('RegistrosFinanceiros')
-        .select('id, profissional_id, tipo, descricao, valor, data_lancamento, categoria, criado_em')
-        .eq('profissional_id', idUsuario)
-        .order('data_lancamento', { ascending: false })
-        .order('id', { ascending: false })
-        .range(inicio, inicio + tamanhoPagina - 1)
-      if (error) throw error
-      const lote = (data || []) as Lancamento[]
-      registros.push(...lote)
-      if (lote.length < tamanhoPagina) break
-    }
-    return registros
-  }, [])
+  const [pagina, setPagina] = useState<PaginaFinanceira>('inicio')
+  const [menuExpandido, setMenuExpandido] = useState(false)
+
+  const [mesSelecionado, setMesSelecionado] = useState(() => {
+    const hoje = new Date()
+    return new Date(hoje.getFullYear(), hoje.getMonth(), 1)
+  })
+  const [seletorAberto, setSeletorAberto] = useState(false)
+  const [anoSeletor, setAnoSeletor] = useState(new Date().getFullYear())
+
+  const [tipoCategoria, setTipoCategoria] = useState<TipoLancamento>('despesa')
+  const [periodoHistorico, setPeriodoHistorico] = useState<PeriodoHistorico>(6)
+
+  const [busca, setBusca] = useState('')
+  const [filtroTipo, setFiltroTipo] = useState<'todos' | TipoLancamento>('todos')
+
+  const [modalAberto, setModalAberto] = useState(false)
+  const [formulario, setFormulario] = useState<Formulario>(formularioInicial())
+  const [detalhesAbertos, setDetalhesAbertos] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [erroFormulario, setErroFormulario] = useState('')
+
+  const [categoriasCriadas, setCategoriasCriadas] = useState<CategoriasCriadas>(lerCategoriasCriadas)
+  const [buscaCategoria, setBuscaCategoria] = useState('')
+  const [listaCategoriasAberta, setListaCategoriasAberta] = useState(false)
+
+  const [feedbackAberto, setFeedbackAberto] = useState(false)
+  const [tipoFeedback, setTipoFeedback] = useState<TipoFeedback>('ideia')
+  const [mensagemFeedback, setMensagemFeedback] = useState('')
+  const [enviandoFeedback, setEnviandoFeedback] = useState(false)
+  const [statusFeedback, setStatusFeedback] = useState('')
+
+  /* ---------------- Carregamento ---------------- */
 
   useEffect(() => {
     let ativo = true
-    async function iniciar() {
-      try {
-        const { data, error } = await supabase.auth.getUser()
-        if (error || !data.user) {
-          window.location.replace('/login')
-          return
-        }
-        if (!ativo) return
-        setUsuario(data.user)
-        const registros = await carregarLancamentos(data.user.id)
-        if (ativo) setLancamentos(registros)
-      } catch (e) {
-        if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível carregar os dados financeiros.')
-      } finally {
-        if (ativo) setCarregando(false)
+
+    const carregar = async () => {
+      const { data: autenticacao } = await supabase.auth.getUser()
+      const usuario = autenticacao?.user
+
+      if (!ativo) return
+
+      if (!usuario) {
+        setErro('Sessão não encontrada. Faça login novamente.')
+        setCarregando(false)
+        return
       }
+
+      setUsuarioId(usuario.id)
+      const nome =
+        (usuario.user_metadata?.nome as string | undefined) ||
+        (usuario.user_metadata?.full_name as string | undefined) ||
+        usuario.email ||
+        ''
+      setNomeUsuario(nome)
+
+      const { data, error } = await supabase
+        .from('RegistrosFinanceiros')
+        .select(COLUNAS)
+        .eq('profissional_id', usuario.id)
+        .order('data_lancamento', { ascending: false })
+
+      if (!ativo) return
+
+      if (error) setErro(`Não foi possível carregar os lançamentos: ${error.message}`)
+      else setLancamentos((data || []) as unknown as Lancamento[])
+
+      setCarregando(false)
     }
-    void iniciar()
-    return () => { ativo = false }
-  }, [carregarLancamentos])
+
+    carregar()
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem(CHAVE_CATEGORIAS, JSON.stringify(categoriasCriadas))
+  }, [categoriasCriadas])
+
+  useEffect(() => {
+    if (!aviso) return
+    const timer = window.setTimeout(() => setAviso(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [aviso])
+
+  /* ---------------- Cálculos ---------------- */
 
   const lancamentosMes = useMemo(() => {
     const chave = chaveMes(mesSelecionado)
     return lancamentos.filter(item => item.data_lancamento.slice(0, 7) === chave)
   }, [lancamentos, mesSelecionado])
+
   const totaisMes = useMemo(() => somarLancamentos(lancamentosMes), [lancamentosMes])
-  const resultadoMes = totaisMes.receitas - totaisMes.despesas
+
+  /* Aportes na Reserva de segurança no mês (não entram no card de Despesas) */
+  const aportesReservaMes = useMemo(
+    () =>
+      lancamentosMes
+        .filter(
+          item =>
+            !item.ocultar_relatorios &&
+            obterTipo(item.tipo) === 'despesa' &&
+            IDS_RESERVA.has(item.classificacao || '')
+        )
+        .reduce((soma, item) => soma + valorAbsoluto(item), 0),
+    [lancamentosMes]
+  )
+  const despesasSemReserva = totaisMes.despesas - aportesReservaMes
+  /* Resultado operacional: não considera os aportes na reserva (mostrados na linha de baixo) */
+  const resultadoMes = totaisMes.receitas - despesasSemReserva
 
   const reserva = useMemo(() => {
     const inicio = chaveMes(alterarMes(mesSelecionado, -11))
     const fim = chaveMes(mesSelecionado)
-    const essenciais = lancamentos.filter(item =>
-      obterTipo(item.tipo) === 'despesa' &&
-      CATEGORIAS_ESSENCIAIS.has((item.categoria || '').trim().toLowerCase()) &&
-      item.data_lancamento.slice(0, 7) >= inicio && item.data_lancamento.slice(0, 7) <= fim
-    )
-    const total = essenciais.reduce((soma, item) => soma + Math.abs(Number(item.valor) || 0), 0)
+
+    const essenciais = lancamentos.filter(item => {
+      const mes = item.data_lancamento.slice(0, 7)
+      const categoria = (item.categoria || '').trim().toLowerCase()
+      return (
+        !item.ocultar_relatorios &&
+        obterTipo(item.tipo) === 'despesa' &&
+        !IDS_RESERVA.has(item.classificacao || '') &&
+        CATEGORIAS_ESSENCIAIS.has(categoria) &&
+        mes >= inicio &&
+        mes <= fim
+      )
+    })
+
+    const total = essenciais.reduce((soma, item) => soma + valorAbsoluto(item), 0)
     const mesesComDados = new Set(essenciais.map(item => item.data_lancamento.slice(0, 7))).size
     const media = mesesComDados ? total / mesesComDados : 0
-    return { media, meta: media * 12, mesesComDados }
+    const meta = media * 12
+
+    const alocado = lancamentos
+      .filter(
+        item =>
+          obterTipo(item.tipo) === 'despesa' &&
+          IDS_RESERVA.has(item.classificacao || '') &&
+          item.data_lancamento.slice(0, 7) <= fim
+      )
+      .reduce((soma, item) => soma + valorAbsoluto(item), 0)
+
+    const percentual = meta > 0 ? Math.min((alocado / meta) * 100, 100) : 0
+    const falta = Math.max(meta - alocado, 0)
+
+    return { media, meta, mesesComDados, alocado, percentual, falta }
   }, [lancamentos, mesSelecionado])
 
   const categorias = useMemo(() => {
     const mapa = new Map<string, number>()
-    lancamentosMes.filter(item => obterTipo(item.tipo) === tipoCategoria).forEach(item => {
-      const nome = item.categoria?.trim() || 'Sem categoria'
-      mapa.set(nome, (mapa.get(nome) || 0) + Math.abs(Number(item.valor) || 0))
-    })
-    return [...mapa.entries()].map(([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor)
+
+    lancamentosMes
+      .filter(item => !item.ocultar_relatorios && obterTipo(item.tipo) === tipoCategoria)
+      .forEach(item => {
+        const nome = item.categoria?.trim() || 'Sem categoria'
+        mapa.set(nome, (mapa.get(nome) || 0) + valorAbsoluto(item))
+      })
+
+    const total = Array.from(mapa.values()).reduce((soma, valor) => soma + valor, 0)
+
+    const lista = Array.from(mapa.entries())
+      .map(([nome, valor], indice) => ({
+        nome,
+        valor,
+        percentual: total ? (valor / total) * 100 : 0,
+        cor: CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length]
+      }))
+      .sort((a, b) => b.valor - a.valor)
+      .map((item, indice) => ({ ...item, cor: CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length] }))
+
+    return { total, lista }
   }, [lancamentosMes, tipoCategoria])
-  const totalCategorias = categorias.reduce((soma, item) => soma + item.valor, 0)
-
-  const historico = useMemo(() => Array.from({ length: periodoGrafico }, (_, indice) => {
-    const data = alterarMes(mesSelecionado, indice - periodoGrafico + 1)
-    const chave = chaveMes(data)
-    const totais = somarLancamentos(lancamentos.filter(item => item.data_lancamento.slice(0, 7) === chave))
-    return { chave, nome: `${MESES[data.getMonth()].slice(0, 3)}/${data.getFullYear()}`, ...totais }
-  }), [lancamentos, mesSelecionado, periodoGrafico])
-  const maiorValorGrafico = Math.max(1, ...historico.flatMap(item => [item.receitas, item.despesas]))
-
-  const transacoesFiltradas = useMemo(() => {
-    const termo = pesquisa.trim().toLowerCase()
-    return lancamentosMes.filter(item =>
-      (item.descricao.toLowerCase().includes(termo) || (item.categoria || '').toLowerCase().includes(termo)) &&
-      (filtroTipo === 'todos' || obterTipo(item.tipo) === filtroTipo)
-    )
-  }, [lancamentosMes, pesquisa, filtroTipo])
 
   const calendario = useMemo(() => {
     const ano = mesSelecionado.getFullYear()
     const mes = mesSelecionado.getMonth()
-    const dias: Array<number | null> = Array(new Date(ano, mes, 1).getDay()).fill(null)
-    for (let dia = 1; dia <= new Date(ano, mes + 1, 0).getDate(); dia++) dias.push(dia)
-    return dias
-  }, [mesSelecionado])
-  const valoresPorDia = useMemo(() => {
-    const mapa = new Map<number, Totais>()
-    lancamentosMes.forEach(item => {
-      const dia = Number(item.data_lancamento.slice(8, 10))
-      const atual = mapa.get(dia) || { receitas: 0, despesas: 0 }
-      const tipo = obterTipo(item.tipo)
-      const valor = Math.abs(Number(item.valor) || 0)
-      if (tipo === 'receita') atual.receitas += valor
-      if (tipo === 'despesa') atual.despesas += valor
-      mapa.set(dia, atual)
-    })
-    return mapa
-  }, [lancamentosMes])
+    const primeiroDiaSemana = new Date(ano, mes, 1).getDay()
+    const ultimoDia = new Date(ano, mes + 1, 0).getDate()
 
-  function abrirLancamento() {
-    setFormulario(formularioInicial())
-    setErro('')
+    const porDia = new Map<number, Totais>()
+    lancamentosMes.forEach(item => {
+      if (item.ocultar_relatorios) return
+      const dia = Number(item.data_lancamento.slice(8, 10))
+      const atual = porDia.get(dia) || { receitas: 0, despesas: 0 }
+      if (obterTipo(item.tipo) === 'receita') atual.receitas += valorAbsoluto(item)
+      else atual.despesas += valorAbsoluto(item)
+      porDia.set(dia, atual)
+    })
+
+    const celulas: Array<{ dia: number | null; totais?: Totais }> = []
+    for (let i = 0; i < primeiroDiaSemana; i++) celulas.push({ dia: null })
+    for (let dia = 1; dia <= ultimoDia; dia++) celulas.push({ dia, totais: porDia.get(dia) })
+
+    return celulas
+  }, [lancamentosMes, mesSelecionado])
+
+  const historico = useMemo(() => {
+    const meses = Array.from({ length: periodoHistorico }, (_, i) =>
+      alterarMes(mesSelecionado, i - (periodoHistorico - 1))
+    )
+
+    const dados = meses.map(data => {
+      const chave = chaveMes(data)
+      const doMes = lancamentos.filter(item => item.data_lancamento.slice(0, 7) === chave)
+      const totais = somarLancamentos(doMes)
+      const reserva = doMes
+        .filter(
+          item =>
+            !item.ocultar_relatorios &&
+            obterTipo(item.tipo) === 'despesa' &&
+            IDS_RESERVA.has(item.classificacao || '')
+        )
+        .reduce((soma, item) => soma + valorAbsoluto(item), 0)
+      return {
+        rotulo: `${MESES_CURTOS[data.getMonth()]}/${String(data.getFullYear()).slice(2)}`,
+        receitas: totais.receitas,
+        despesas: totais.despesas - reserva,
+        reserva
+      }
+    })
+
+    const maximo = Math.max(1, ...dados.map(item => Math.max(item.receitas, item.despesas + item.reserva)))
+    return { dados, maximo }
+  }, [lancamentos, mesSelecionado, periodoHistorico])
+
+  const lancamentosFiltrados = useMemo(() => {
+    const termo = busca.trim().toLowerCase()
+    return lancamentosMes
+      .filter(item => filtroTipo === 'todos' || obterTipo(item.tipo) === filtroTipo)
+      .filter(item => {
+        if (!termo) return true
+        return [item.descricao, item.categoria, item.conta, nomeMeta(item.classificacao)]
+          .filter(Boolean)
+          .some(texto => String(texto).toLowerCase().includes(termo))
+      })
+      .sort((a, b) => b.data_lancamento.localeCompare(a.data_lancamento))
+  }, [lancamentosMes, busca, filtroTipo])
+
+  const opcoesCategoria = useMemo(() => {
+    const tipo = formulario.tipo
+    const todas = Array.from(new Set([...CATEGORIAS_PADRAO[tipo], ...categoriasCriadas[tipo]]))
+    const termo = buscaCategoria.trim().toLowerCase()
+    const filtradas = termo ? todas.filter(nome => nome.toLowerCase().includes(termo)) : todas
+    const existeExata = todas.some(nome => nome.toLowerCase() === termo)
+    return { filtradas, podeCriar: Boolean(termo) && !existeExata }
+  }, [formulario.tipo, categoriasCriadas, buscaCategoria])
+
+  const datasRecorrencia = useMemo(() => {
+    if (formulario.tipo !== 'despesa' || !formulario.recorrente || !formulario.recorrenciaFim) return []
+    if (formulario.recorrenciaFim < formulario.data) return []
+    return gerarDatasRecorrentes(formulario.data, formulario.recorrenciaFim)
+  }, [formulario.tipo, formulario.recorrente, formulario.recorrenciaFim, formulario.data])
+
+  /* ---------------- Ações ---------------- */
+
+  const abrirModal = (tipo: TipoLancamento = 'despesa') => {
+    setFormulario(formularioInicial(tipo))
+    setBuscaCategoria('')
+    setDetalhesAbertos(false)
+    setErroFormulario('')
     setModalAberto(true)
   }
-  async function salvarLancamento(adicionarOutro: boolean) {
-    if (!usuario || salvando) return
-    const valor = Number(formulario.valor.replace(',', '.'))
-    const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(formulario.data) && !Number.isNaN(new Date(`${formulario.data}T12:00:00`).getTime())
-    if (!Number.isFinite(valor) || valor <= 0 || !formulario.descricao.trim() || !dataValida || !formulario.categoria) {
-      setErro('Preencha valor, data, descrição e categoria corretamente.')
-      return
-    }
-    setSalvando(true)
-    setErro('')
-    try {
-      const { error } = await supabase.from('RegistrosFinanceiros').insert({
-        profissional_id: usuario.id,
-        tipo: formulario.tipo,
-        descricao: formulario.descricao.trim(),
-        valor,
-        data_lancamento: formulario.data,
-        categoria: formulario.categoria
-      })
-      if (error) throw error
-      const registros = await carregarLancamentos(usuario.id)
-      setLancamentos(registros)
-      setAviso('Transação cadastrada com sucesso!')
-      if (adicionarOutro) setFormulario(formularioInicial())
-      else setModalAberto(false)
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível salvar a transação.')
-    } finally {
-      setSalvando(false)
-    }
-  }
-  function enviarFormulario(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    void salvarLancamento(false)
-  }
-  async function excluirLancamento(item: Lancamento) {
-    if (!usuario || excluindoId || !window.confirm(`Deseja excluir a transação "${item.descricao}"?`)) return
-    setExcluindoId(item.id)
-    setErro('')
-    try {
-      const { data, error } = await supabase.from('RegistrosFinanceiros')
-        .delete().eq('id', item.id).eq('profissional_id', usuario.id).select('id')
-      if (error) throw error
-      if (!data?.length) throw new Error('Exclusão não confirmada. Verifique as permissões da tabela.')
-      const registros = await carregarLancamentos(usuario.id)
-      setLancamentos(registros)
-      setAviso('Transação excluída com sucesso!')
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Não foi possível excluir a transação.')
-    } finally {
-      setExcluindoId(null)
-    }
+
+  const fecharModal = () => {
+    if (salvando) return
+    setModalAberto(false)
+    setListaCategoriasAberta(false)
   }
 
+  const alterarTipoFormulario = (tipo: TipoLancamento) => {
+    setFormulario(atual => ({
+      ...atual,
+      tipo,
+      categoria: '',
+      classificacao: tipo === 'receita' ? '' : atual.classificacao,
+      recorrente: tipo === 'receita' ? false : atual.recorrente,
+      recorrenciaFim: tipo === 'receita' ? '' : atual.recorrenciaFim
+    }))
+    setBuscaCategoria('')
+  }
+
+  const alterarValor = (texto: string) => {
+    const digitos = texto.replace(/\D/g, '').replace(/^0+/, '').slice(0, 11)
+    setFormulario(atual => ({ ...atual, valorCentavos: digitos }))
+  }
+
+  const escolherCategoria = (nome: string) => {
+    setFormulario(atual => ({ ...atual, categoria: nome }))
+    setBuscaCategoria(nome)
+    setListaCategoriasAberta(false)
+  }
+
+  const criarCategoria = () => {
+    const nome = buscaCategoria.trim().replace(/\s+/g, ' ')
+    if (!nome) return
+    const tipo = formulario.tipo
+    setCategoriasCriadas(atual =>
+      atual[tipo].some(item => item.toLowerCase() === nome.toLowerCase())
+        ? atual
+        : { ...atual, [tipo]: [...atual[tipo], nome] }
+    )
+    escolherCategoria(nome)
+  }
+
+  const salvarLancamento = async (evento: FormEvent) => {
+    evento.preventDefault()
+    if (!usuarioId) return
+
+    const valor = centavosParaNumero(formulario.valorCentavos)
+    if (valor <= 0) return setErroFormulario('Informe um valor maior que zero.')
+    if (!formulario.data) return setErroFormulario('Informe a data.')
+    if (!formulario.descricao.trim()) return setErroFormulario('Informe a descrição.')
+
+    const recorrente = formulario.tipo === 'despesa' && formulario.recorrente
+    if (recorrente) {
+      if (!formulario.recorrenciaFim) return setErroFormulario('Selecione a data final da recorrência.')
+      if (formulario.recorrenciaFim < formulario.data)
+        return setErroFormulario('A data final deve ser posterior à data do lançamento.')
+    }
+
+    const categoriaDigitada = buscaCategoria.trim()
+    const categoria = formulario.categoria || categoriaDigitada || null
+
+    const base = {
+      profissional_id: usuarioId,
+      tipo: formulario.tipo,
+      descricao: formulario.descricao.trim(),
+      valor,
+      categoria,
+      classificacao: formulario.tipo === 'despesa' && formulario.classificacao ? formulario.classificacao : null,
+      conta: formulario.conta.trim() || null,
+      mes_referencia: formulario.mesReferencia || null,
+      observacoes: formulario.observacoes.trim() || null,
+      ocultar_relatorios: formulario.ocultarRelatorios
+    }
+
+    const datas = recorrente ? gerarDatasRecorrentes(formulario.data, formulario.recorrenciaFim) : [formulario.data]
+    const recorrenciaId = recorrente ? gerarId() : null
+
+    const registros = datas.map(data => ({
+      ...base,
+      data_lancamento: data,
+      recorrente,
+      recorrencia_id: recorrenciaId,
+      recorrencia_fim: recorrente ? formulario.recorrenciaFim : null
+    }))
+
+    setSalvando(true)
+    setErroFormulario('')
+
+    const { data, error } = await supabase.from('RegistrosFinanceiros').insert(registros).select(COLUNAS)
+
+    setSalvando(false)
+
+    if (error) {
+      setErroFormulario(`Não foi possível salvar: ${error.message}`)
+      return
+    }
+
+    if (categoria && !CATEGORIAS_PADRAO[formulario.tipo].includes(categoria)) {
+      setCategoriasCriadas(atual =>
+        atual[formulario.tipo].some(item => item.toLowerCase() === categoria.toLowerCase())
+          ? atual
+          : { ...atual, [formulario.tipo]: [...atual[formulario.tipo], categoria] }
+      )
+    }
+
+    setLancamentos(atual => [...((data || []) as unknown as Lancamento[]), ...atual])
+    setModalAberto(false)
+    setAviso(
+      registros.length > 1
+        ? `${registros.length} lançamentos recorrentes criados com sucesso.`
+        : 'Lançamento salvo com sucesso.'
+    )
+  }
+
+  const excluirLancamento = async (item: Lancamento) => {
+    let excluirSerie = false
+
+    if (item.recorrencia_id) {
+      excluirSerie = window.confirm(
+        'Este lançamento faz parte de uma despesa recorrente.\n\nOK: excluir este e os próximos lançamentos da série.\nCancelar: escolher excluir apenas este.'
+      )
+      if (!excluirSerie && !window.confirm('Excluir apenas este lançamento?')) return
+    } else if (!window.confirm(`Excluir "${item.descricao}"?`)) {
+      return
+    }
+
+    const consulta = excluirSerie
+      ? supabase
+          .from('RegistrosFinanceiros')
+          .delete()
+          .eq('recorrencia_id', item.recorrencia_id as string)
+          .gte('data_lancamento', item.data_lancamento)
+      : supabase.from('RegistrosFinanceiros').delete().eq('id', item.id)
+
+    const { error } = await consulta
+
+    if (error) {
+      setErro(`Não foi possível excluir: ${error.message}`)
+      return
+    }
+
+    setLancamentos(atual =>
+      atual.filter(registro =>
+        excluirSerie
+          ? !(registro.recorrencia_id === item.recorrencia_id && registro.data_lancamento >= item.data_lancamento)
+          : registro.id !== item.id
+      )
+    )
+    setAviso(excluirSerie ? 'Série recorrente excluída.' : 'Lançamento excluído.')
+  }
+
+  const enviarFeedback = async (evento: FormEvent) => {
+    evento.preventDefault()
+    if (!mensagemFeedback.trim()) {
+      setStatusFeedback('Escreva sua mensagem antes de enviar.')
+      return
+    }
+
+    setEnviandoFeedback(true)
+    setStatusFeedback('')
+
+    const { error } = await supabase.from('Feedbacks').insert({
+      profissional_id: usuarioId,
+      tipo: tipoFeedback,
+      mensagem: mensagemFeedback.trim(),
+      pagina: 'financeiro'
+    })
+
+    setEnviandoFeedback(false)
+
+    if (error) {
+      setStatusFeedback(`Não foi possível enviar: ${error.message}`)
+      return
+    }
+
+    setMensagemFeedback('')
+    setStatusFeedback('Obrigado! Sua mensagem foi enviada.')
+  }
+
+  const selecionarMes = (mes: number) => {
+    setMesSelecionado(new Date(anoSeletor, mes, 1))
+    setSeletorAberto(false)
+  }
+
+  const abrirSeletor = () => {
+    setAnoSeletor(mesSelecionado.getFullYear())
+    setSeletorAberto(aberto => !aberto)
+  }
+
+  /* ---------------- Renderização ---------------- */
+
+  if (carregando) return <div className="fin-loading">Carregando suas finanças...</div>
+
+  const rotuloPeriodo = `${MESES[mesSelecionado.getMonth()]} ${mesSelecionado.getFullYear()}`
+  const iniciais = (nomeUsuario || 'U')
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(parte => parte[0]?.toUpperCase())
+    .join('')
+
   const itensMenu = [
-    { id: 'inicio' as const, nome: 'Início', icone: Home },
-    { id: 'transacoes' as const, nome: 'Transações', icone: ArrowLeftRight },
-    { id: 'reserva' as const, nome: 'Reserva de emergência', icone: PiggyBank }
+    { id: 'inicio' as const, nome: 'Visão geral', icone: LayoutDashboard },
+    { id: 'transacoes' as const, nome: 'Transações', icone: List },
+    { id: 'reserva' as const, nome: NOME_RESERVA, icone: PiggyBank }
   ]
-  if (carregando) return <div className="fin-loading" role="status">Carregando Minhas Finanças...</div>
+
+  const tituloPagina =
+    pagina === 'inicio' ? 'Minhas Finanças' : pagina === 'transacoes' ? 'Transações' : NOME_RESERVA
+
+  const subtituloPagina =
+    pagina === 'inicio'
+      ? 'Acompanhe receitas, despesas e a saúde financeira do consultório.'
+      : pagina === 'transacoes'
+        ? 'Cadastre e acompanhe suas entradas e saídas.'
+        : 'Planeje uma reserva para 12 meses de despesas essenciais.'
 
   return (
     <div className="fin-page">
       <header className="fin-header">
-        <a href="/initialpage" className="fin-logo"><span>✳</span>Smart<strong>Diet</strong></a>
-        <div className="fin-header-center"><span>Gestão profissional</span><strong>Minhas Finanças</strong></div>
+        <a className="fin-logo" href="/">
+          <span>◆</span>Smart<strong>Diet</strong>
+        </a>
+
+        <div className="fin-header-center">
+          <span>Área financeira</span>
+          <strong>Minhas Finanças</strong>
+        </div>
+
         <div className="fin-header-actions">
-          <a href="/initialpage" className="fin-back"><ArrowLeft size={18} /><span>Voltar ao painel</span></a>
-          <div className="fin-avatar">{obterNome(usuario).charAt(0).toUpperCase()}</div>
+          <a
+            className="fin-back"
+            href="/"
+            onClick={evento => {
+              if (window.history.length > 1) {
+                evento.preventDefault()
+                window.history.back()
+              }
+            }}
+          >
+            <ArrowLeft size={17} />
+            <span>Voltar</span>
+          </a>
+          <div className="fin-avatar" title={nomeUsuario}>{iniciais || 'U'}</div>
         </div>
       </header>
-      <div className={`fin-layout ${menuExpandido ? '' : 'fin-collapsed'}`}>
-        <aside className="fin-sidebar">
+
+      <div className={`fin-layout ${menuExpandido ? 'fin-expanded' : 'fin-collapsed'}`}>
+        <aside
+          className="fin-sidebar"
+          onMouseEnter={() => setMenuExpandido(true)}
+          onMouseLeave={() => setMenuExpandido(false)}
+        >
           <nav aria-label="Menu financeiro">
             {itensMenu.map(item => {
               const Icone = item.icone
               return (
-                <button key={item.id} type="button" title={item.nome} className={`fin-nav-item ${pagina === item.id ? 'active' : ''}`}
-                  onClick={() => { setPagina(item.id); setErro('') }}>
-                  <Icone size={21} />{menuExpandido && <span>{item.nome}</span>}
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`fin-nav-item ${pagina === item.id ? 'active' : ''}`}
+                  onClick={() => setPagina(item.id)}
+                  title={item.nome}
+                >
+                  <Icone />
+                  <span>{item.nome}</span>
                 </button>
               )
             })}
+
             <div className="fin-menu-divider" />
-            <button type="button" className="fin-nav-item" title="Relatórios" onClick={() => setAviso('Relatórios avançados em desenvolvimento.')}>
-              <BarChart3 size={21} />{menuExpandido && <span>Relatórios</span>}
-            </button>
-            <button type="button" className="fin-nav-item" title="Categorias" onClick={() => {
-              setPagina('inicio')
-              window.setTimeout(() => document.getElementById('fin-categorias')?.scrollIntoView({ behavior: 'smooth' }), 0)
-            }}>
-              <Tag size={21} />{menuExpandido && <span>Categorias</span>}
+
+            <button type="button" className="fin-nav-item" onClick={() => abrirModal('despesa')} title="Novo lançamento">
+              <Plus />
+              <span>Novo lançamento</span>
             </button>
           </nav>
-          <div className="fin-sidebar-bottom">
-            <button type="button" className="fin-nav-item" aria-label={menuExpandido ? 'Recolher menu' : 'Expandir menu'}
-              onClick={() => setMenuExpandido(atual => !atual)}>
-              {menuExpandido ? <ChevronLeft size={21} /> : <Menu size={21} />}
-              {menuExpandido && <span>Recolher menu</span>}
-            </button>
-          </div>
+
+          <button
+            type="button"
+            className="fin-sidebar-bottom"
+            onClick={() => setMenuExpandido(atual => !atual)}
+            aria-label={menuExpandido ? 'Recolher menu' : 'Expandir menu'}
+          >
+            <ChevronsRight size={20} />
+          </button>
         </aside>
+
         <main className="fin-main">
-          {aviso && <div className="fin-notice" role="status"><span>{aviso}</span><button type="button" onClick={() => setAviso('')} aria-label="Fechar aviso"><X size={18} /></button></div>}
-          {erro && !modalAberto && <div className="fin-error" role="alert">{erro}</div>}
+          {erro && (
+            <div className="fin-error">
+              <span>{erro}</span>
+              <button type="button" onClick={() => setErro('')} aria-label="Fechar aviso"><X size={16} /></button>
+            </div>
+          )}
+
+          {aviso && (
+            <div className="fin-notice">
+              <span>{aviso}</span>
+              <button type="button" onClick={() => setAviso('')} aria-label="Fechar aviso"><X size={16} /></button>
+            </div>
+          )}
+
           <div className="fin-page-heading">
             <div>
-              <h1>{pagina === 'inicio' ? `Olá, ${obterNome(usuario)}!` : pagina === 'transacoes' ? 'Transações' : 'Reserva de emergência'}</h1>
-              <p>{pagina === 'inicio' ? 'Acompanhe a saúde financeira do seu consultório.' : pagina === 'transacoes' ? 'Consulte e organize suas movimentações financeiras.' : 'Planeje a segurança financeira do seu consultório.'}</p>
+              <h1>{tituloPagina}</h1>
+              <p>{subtituloPagina}</p>
             </div>
-            <div className="fin-period">
-              <button type="button" onClick={() => setMesSelecionado(atual => alterarMes(atual, -1))} aria-label="Mês anterior"><ChevronLeft size={20} /></button>
-              <div className="fin-period-label"><CalendarDays size={18} /><span>{MESES[mesSelecionado.getMonth()]} {mesSelecionado.getFullYear()}</span></div>
-              <button type="button" onClick={() => setMesSelecionado(atual => alterarMes(atual, 1))} aria-label="Próximo mês"><ChevronRight size={20} /></button>
+
+            <div className="fin-period-wrapper">
+              <div className="fin-period">
+                <button type="button" onClick={() => setMesSelecionado(atual => alterarMes(atual, -1))} aria-label="Mês anterior">
+                  <ChevronLeft size={18} />
+                </button>
+
+                <button type="button" className="fin-period-label" onClick={abrirSeletor} aria-expanded={seletorAberto}>
+                  <CalendarDays size={16} />
+                  {rotuloPeriodo}
+                  <ChevronDown size={15} />
+                </button>
+
+                <button type="button" onClick={() => setMesSelecionado(atual => alterarMes(atual, 1))} aria-label="Próximo mês">
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+
+              {seletorAberto && (
+                <div className="fin-period-dropdown">
+                  <div className="fin-period-year">
+                    <button type="button" onClick={() => setAnoSeletor(ano => ano - 1)} aria-label="Ano anterior">
+                      <ChevronLeft size={16} />
+                    </button>
+                    <strong>{anoSeletor}</strong>
+                    <button type="button" onClick={() => setAnoSeletor(ano => ano + 1)} aria-label="Próximo ano">
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+
+                  <div className="fin-period-months">
+                    {MESES_CURTOS.map((mes, indice) => {
+                      const ativo =
+                        mesSelecionado.getMonth() === indice && mesSelecionado.getFullYear() === anoSeletor
+                      return (
+                        <button
+                          key={mes}
+                          type="button"
+                          className={ativo ? 'active' : ''}
+                          onClick={() => selecionarMes(indice)}
+                        >
+                          {mes}
+                        </button>
+                      )
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="fin-period-today"
+                    onClick={() => {
+                      const hoje = new Date()
+                      setMesSelecionado(new Date(hoje.getFullYear(), hoje.getMonth(), 1))
+                      setSeletorAberto(false)
+                    }}
+                  >
+                    Mês atual
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
-          {pagina === 'inicio' && <>
-            <section className="fin-indicators">
-              <article className="fin-card fin-indicator"><div className="fin-card-title"><span>Resultado do período</span><CircleHelp size={17} /></div><strong className={resultadoMes < 0 ? 'fin-red' : 'fin-dark'}>{moeda(resultadoMes)}</strong><p>Receitas menos despesas</p></article>
-              <article className="fin-card fin-indicator"><div className="fin-card-title"><span>Receitas</span><ArrowDownLeft size={19} /></div><strong className="fin-green">{moeda(totaisMes.receitas)}</strong><p>Entradas do período</p></article>
-              <article className="fin-card fin-indicator"><div className="fin-card-title"><span>Despesas</span><ArrowUpRight size={19} /></div><strong className="fin-red">{moeda(totaisMes.despesas)}</strong><p>Saídas do período</p></article>
-              <article className="fin-card fin-indicator"><div className="fin-card-title"><span>Reserva de emergência</span><ShieldCheck size={19} /></div><strong className="fin-purple">{reserva.mesesComDados ? moeda(reserva.meta) : 'Sem dados'}</strong><p>Meta estimada para 12 meses de despesas essenciais</p></article>
-            </section>
-            <section className="fin-dashboard-grid">
-              <article className="fin-card fin-calendar-card">
-                <div className="fin-section-title"><div><h2>Movimentações por dia</h2><p>{MESES[mesSelecionado.getMonth()]} {mesSelecionado.getFullYear()}</p></div><CalendarDays size={22} /></div>
-                <div className="fin-calendar-summary"><div><span>Receitas</span><strong className="fin-green">{moeda(totaisMes.receitas)}</strong></div><div><span>Despesas</span><strong className="fin-red">{moeda(totaisMes.despesas)}</strong></div></div>
-                <div className="fin-calendar">
-                  {DIAS.map(dia => <div key={dia} className="fin-calendar-weekday">{dia}</div>)}
-                  {calendario.map((dia, indice) => {
-                    const valores = dia ? valoresPorDia.get(dia) : undefined
-                    return <div key={indice} className={`fin-calendar-day ${dia ? '' : 'empty'}`}>
-                      {dia && <><span>{dia}</span>{valores && <div className="fin-day-values">
-                        {valores.receitas > 0 && <small className="fin-green">+{moeda(valores.receitas)}</small>}
-                        {valores.despesas > 0 && <small className="fin-red">-{moeda(valores.despesas)}</small>}
-                      </div>}</>}
+          {/* ===================== VISÃO GERAL ===================== */}
+          {pagina === 'inicio' && (
+            <>
+              <section className="fin-indicators">
+                <article className="fin-card fin-indicator">
+                  <div className="fin-card-title"><span>Resultado operacional do mês</span><Scale size={17} /></div>
+                  <strong className={resultadoMes >= 0 ? 'fin-green' : 'fin-red'}>{moeda(resultadoMes)}</strong>
+                  <p>Receitas menos despesas</p>
+                  <div className="fin-card-extra">
+                    <span><PiggyBank size={13} /> Na {NOME_RESERVA.toLowerCase()}</span>
+                    <strong>{moeda(aportesReservaMes)}</strong>
+                  </div>
+                </article>
+
+                <article className="fin-card fin-indicator">
+                  <div className="fin-card-title"><span>Receitas</span><ArrowDownLeft size={17} /></div>
+                  <strong className="fin-green">{moeda(totaisMes.receitas)}</strong>
+                  <p>Entradas do período</p>
+                </article>
+
+                <article className="fin-card fin-indicator">
+                  <div className="fin-card-title"><span>Despesas</span><ArrowUpRight size={17} /></div>
+                  <strong className="fin-red">{moeda(despesasSemReserva)}</strong>
+                  <p>Saídas do período</p>
+                </article>
+
+                <article className="fin-card fin-indicator">
+                  <div className="fin-card-title"><span>{NOME_RESERVA}</span><ShieldCheck size={17} /></div>
+                  <strong className="fin-purple">{moeda(reserva.alocado)}</strong>
+                  <p className="fin-reserve-label">Total alocado</p>
+                  <div
+                    className="fin-reserve-progress"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(reserva.percentual)}
+                  >
+                    <div style={{ width: `${reserva.percentual}%` }} />
+                  </div>
+                  <div className="fin-reserve-meta">
+                    <span>Meta: {reserva.mesesComDados ? moeda(reserva.meta) : 'sem dados'}</span>
+                    <strong>{reserva.percentual.toFixed(0)}%</strong>
+                  </div>
+                </article>
+              </section>
+
+              <section className="fin-dashboard-grid">
+                <article className="fin-card fin-calendar-card">
+                  <div className="fin-section-title">
+                    <div>
+                      <h2>Calendário</h2>
+                      <p>Movimentações por dia</p>
                     </div>
-                  })}
-                </div>
-              </article>
-              <article id="fin-categorias" className="fin-card fin-categories-card">
-                <div className="fin-section-title"><div><h2>Por categorias</h2><p>Distribuição no período</p></div></div>
-                <div className="fin-segmented">
-                  <button type="button" className={tipoCategoria === 'despesa' ? 'selected' : ''} onClick={() => setTipoCategoria('despesa')}>Despesas</button>
-                  <button type="button" className={tipoCategoria === 'receita' ? 'selected' : ''} onClick={() => setTipoCategoria('receita')}>Receitas</button>
-                </div>
-                <div className="fin-categories-total">{moeda(totalCategorias)}</div>
-                {categorias.length === 0 ? <div className="fin-empty-state">Nenhuma movimentação encontrada.</div> : <div className="fin-category-list">
-                  {categorias.map((item, indice) => {
-                    const percentual = totalCategorias > 0 ? item.valor / totalCategorias * 100 : 0
-                    return <div key={item.nome} className="fin-category-row">
-                      <span className="fin-category-name"><i style={{ background: CORES[indice % CORES.length] }} />{item.nome}</span>
-                      <div className="fin-progress"><div style={{ width: `${percentual}%` }} /></div>
-                      <strong>{moeda(item.valor)}</strong><small>{percentual.toFixed(1)}%</small>
+                    <CalendarDays size={21} />
+                  </div>
+
+                  <div className="fin-calendar-summary">
+                    <div>
+                      <span>Receitas</span>
+                      <strong className="fin-green">{moeda(totaisMes.receitas)}</strong>
                     </div>
-                  })}
-                </div>}
+                    <div>
+                      <span>Despesas</span>
+                      <strong className="fin-red">{moeda(totaisMes.despesas)}</strong>
+                    </div>
+                  </div>
+
+                  <div className="fin-calendar">
+                    {DIAS_SEMANA.map(dia => (
+                      <div key={dia} className="fin-calendar-weekday">{dia}</div>
+                    ))}
+
+                    {calendario.map((celula, indice) =>
+                      celula.dia === null ? (
+                        <div key={`vazio-${indice}`} className="fin-calendar-day empty" />
+                      ) : (
+                        <div key={celula.dia} className="fin-calendar-day">
+                          <span>{celula.dia}</span>
+                          {celula.totais && (
+                            <div className="fin-day-values">
+                              {celula.totais.receitas > 0 && (
+                                <small className="fin-green">+{moedaCurta(celula.totais.receitas)}</small>
+                              )}
+                              {celula.totais.despesas > 0 && (
+                                <small className="fin-red">-{moedaCurta(celula.totais.despesas)}</small>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </article>
+
+                <article className="fin-card fin-categories-card">
+                  <div className="fin-section-title">
+                    <div>
+                      <h2>Categorias</h2>
+                      <p>Distribuição no mês</p>
+                    </div>
+                    <Wallet size={21} />
+                  </div>
+
+                  <div className="fin-segmented">
+                    <button
+                      type="button"
+                      className={tipoCategoria === 'despesa' ? 'selected' : ''}
+                      onClick={() => setTipoCategoria('despesa')}
+                    >
+                      Despesas
+                    </button>
+                    <button
+                      type="button"
+                      className={tipoCategoria === 'receita' ? 'selected' : ''}
+                      onClick={() => setTipoCategoria('receita')}
+                    >
+                      Receitas
+                    </button>
+                  </div>
+
+                  <div className="fin-categories-total">{moeda(categorias.total)}</div>
+
+                  {categorias.lista.length === 0 ? (
+                    <div className="fin-empty-state">Nenhum lançamento nesta categoria no período.</div>
+                  ) : (
+                    <div className="fin-category-list">
+                      {categorias.lista.map(item => (
+                        <div key={item.nome} className="fin-category-row">
+                          <div className="fin-category-name">
+                            <i style={{ background: item.cor }} />
+                            {item.nome}
+                          </div>
+                          <div className="fin-progress">
+                            <div style={{ width: `${item.percentual}%`, background: item.cor }} />
+                          </div>
+                          <strong>{moeda(item.valor)}</strong>
+                          <small>{item.percentual.toFixed(0)}%</small>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              </section>
+
+              <article className="fin-card fin-history">
+                <div className="fin-section-title">
+                  <div>
+                    <h2>Histórico</h2>
+                    <p>Receitas, despesas e reserva dos últimos {periodoHistorico} meses</p>
+                  </div>
+
+                  <div className="fin-history-periods">
+                    {([6, 12] as PeriodoHistorico[]).map(periodo => (
+                      <button
+                        key={periodo}
+                        type="button"
+                        className={periodoHistorico === periodo ? 'active' : ''}
+                        onClick={() => setPeriodoHistorico(periodo)}
+                      >
+                        {periodo} meses
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="fin-chart">
+                  {historico.dados.map(item => (
+                    <div key={item.rotulo} className="fin-chart-group">
+                      <div className="fin-chart-bars">
+                        <div
+                          className="fin-chart-bar receita"
+                          style={{ height: `${(item.receitas / historico.maximo) * 100}%` }}
+                          title={`Receitas: ${moeda(item.receitas)}`}
+                        />
+                        <div
+                          className="fin-chart-stack"
+                          style={{ height: `${((item.despesas + item.reserva) / historico.maximo) * 100}%` }}
+                        >
+                          {item.reserva > 0 && (
+                            <div
+                              className="fin-chart-segment reserva"
+                              style={{ flexGrow: item.reserva }}
+                              title={`${NOME_RESERVA}: ${moeda(item.reserva)}`}
+                            />
+                          )}
+                          {item.despesas > 0 && (
+                            <div
+                              className="fin-chart-segment despesa"
+                              style={{ flexGrow: item.despesas }}
+                              title={`Despesas: ${moeda(item.despesas)}`}
+                            />
+                          )}
+                        </div>
+                      </div>
+                      <span>{item.rotulo}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="fin-chart-legend">
+                  <span><i className="receita" />Receitas</span>
+                  <span><i className="despesa" />Despesas</span>
+                  <span><i className="reserva" />{NOME_RESERVA}</span>
+                </div>
+
+                <button type="button" className="fin-text-link" onClick={() => setPagina('transacoes')}>
+                  Ver transações <ChevronRight size={16} />
+                </button>
               </article>
-            </section>
-            <section className="fin-card fin-history">
-              <div className="fin-section-title"><div><h2>Histórico financeiro</h2><p>Comparativo mensal de receitas e despesas</p></div>
-                <div className="fin-history-periods">{([3, 6, 12] as const).map(quantidade =>
-                  <button key={quantidade} type="button" className={periodoGrafico === quantidade ? 'active' : ''} onClick={() => setPeriodoGrafico(quantidade)}>{quantidade === 12 ? '1A' : `${quantidade}M`}</button>
-                )}</div>
+            </>
+          )}
+
+          {/* ===================== TRANSAÇÕES ===================== */}
+          {pagina === 'transacoes' && (
+            <>
+              <div className="fin-transactions-toolbar">
+                <label className="fin-search">
+                  <Search size={17} />
+                  <input
+                    type="search"
+                    placeholder="Buscar por descrição, categoria ou conta"
+                    value={busca}
+                    onChange={evento => setBusca(evento.target.value)}
+                  />
+                </label>
+
+                <select
+                  value={filtroTipo}
+                  onChange={evento => setFiltroTipo(evento.target.value as 'todos' | TipoLancamento)}
+                  aria-label="Filtrar por tipo"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="receita">Entradas</option>
+                  <option value="despesa">Saídas</option>
+                </select>
+
+                <button type="button" className="fin-primary-button" onClick={() => abrirModal('despesa')}>
+                  <Plus size={17} /> Lançamento manual
+                </button>
               </div>
-              <div className="fin-chart">{historico.map(item => <div className="fin-chart-group" key={item.chave}>
-                <div className="fin-chart-bars">
-                  <div className="fin-chart-bar receita" title={`Receitas: ${moeda(item.receitas)}`} style={{ height: `${item.receitas / maiorValorGrafico * 100}%` }} />
-                  <div className="fin-chart-bar despesa" title={`Despesas: ${moeda(item.despesas)}`} style={{ height: `${item.despesas / maiorValorGrafico * 100}%` }} />
-                </div><span>{item.nome}</span>
-              </div>)}</div>
-              <div className="fin-chart-legend"><span><i className="receita" />Receitas</span><span><i className="despesa" />Despesas</span></div>
-              <button type="button" className="fin-text-link" onClick={() => setPagina('transacoes')}>Ver transações <ArrowRight size={17} /></button>
+
+              <article className="fin-card fin-table-card">
+                <div className="fin-table-heading">
+                  <h2>Lançamentos de {rotuloPeriodo}</h2>
+                  <span>{lancamentosFiltrados.length} registro(s)</span>
+                </div>
+
+                {lancamentosFiltrados.length === 0 ? (
+                  <div className="fin-empty-state">Nenhum lançamento encontrado neste período.</div>
+                ) : (
+                  <div className="fin-table-scroll">
+                    <table className="fin-table">
+                      <thead>
+                        <tr>
+                          <th>Data</th>
+                          <th>Descrição</th>
+                          <th>Categoria</th>
+                          <th>Meta</th>
+                          <th>Valor</th>
+                          <th aria-label="Ações" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lancamentosFiltrados.map(item => {
+                          const tipo = obterTipo(item.tipo)
+                          return (
+                            <tr key={item.id}>
+                              <td>{formatarData(item.data_lancamento)}</td>
+                              <td>
+                                <div className="fin-description">
+                                  {item.descricao}
+                                  {item.recorrencia_id && (
+                                    <span className="fin-recurring-tag" title={item.recorrencia_fim ? `Até ${formatarData(item.recorrencia_fim)}` : 'Recorrente'}>
+                                      <Repeat size={11} /> Recorrente
+                                    </span>
+                                  )}
+                                </div>
+                                {item.conta && <small className="fin-table-sub">{item.conta}</small>}
+                              </td>
+                              <td>
+                                {item.categoria ? <span className="fin-category-badge">{item.categoria}</span> : '—'}
+                              </td>
+                              <td>{nomeMeta(item.classificacao) || '—'}</td>
+                              <td className={tipo === 'receita' ? 'fin-green' : 'fin-red'}>
+                                <strong>{tipo === 'receita' ? '+' : '-'} {moeda(valorAbsoluto(item))}</strong>
+                              </td>
+                              <td>
+                                <button
+                                  type="button"
+                                  className="fin-delete-button"
+                                  onClick={() => excluirLancamento(item)}
+                                  aria-label={`Excluir ${item.descricao}`}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </article>
+            </>
+          )}
+
+          {/* ===================== RESERVA DE SEGURANÇA ===================== */}
+          {pagina === 'reserva' && (
+            <section className="fin-reserve">
+              <div className="fin-card fin-reserve-hero">
+                <div className="fin-reserve-icon"><PiggyBank size={28} /></div>
+                <h2>Sua segurança financeira</h2>
+                <p>Planeje uma reserva equivalente a 12 meses de despesas essenciais do consultório.</p>
+
+                <div className="fin-reserve-target">
+                  <span>Total alocado</span>
+                  <strong>{moeda(reserva.alocado)}</strong>
+                </div>
+
+                <div className="fin-reserve-progress fin-reserve-progress-lg">
+                  <div style={{ width: `${reserva.percentual}%` }} />
+                </div>
+                <div className="fin-reserve-meta">
+                  <span>Meta: {reserva.mesesComDados ? moeda(reserva.meta) : 'sem dados suficientes'}</span>
+                  <strong>{reserva.percentual.toFixed(0)}%</strong>
+                </div>
+              </div>
+
+              <div className="fin-reserve-grid">
+                <article className="fin-card">
+                  <Wallet size={22} />
+                  <h3>Despesa essencial média</h3>
+                  <strong>{moeda(reserva.media)}</strong>
+                  <p>Média dos meses com despesas essenciais registradas.</p>
+                </article>
+
+                <article className="fin-card">
+                  <CalendarDays size={22} />
+                  <h3>Meses com dados</h3>
+                  <strong>{reserva.mesesComDados} de 12</strong>
+                  <p>Quanto mais meses registrados, mais precisa é a meta.</p>
+                </article>
+
+                <article className="fin-card">
+                  <ShieldCheck size={22} />
+                  <h3>Falta para a meta</h3>
+                  <strong>{moeda(reserva.falta)}</strong>
+                  <p>Diferença entre a meta e o total já alocado.</p>
+                </article>
+              </div>
+
+              <div className="fin-card fin-reserve-info">
+                <Info size={22} />
+                <div>
+                  <h3>Como funciona</h3>
+                  <p>
+                    A meta considera as categorias essenciais (aluguel, contas de consumo, internet e telefone,
+                    softwares e assinaturas, impostos e materiais) dos últimos 12 meses. Meses sem lançamentos não
+                    contam como despesa zero. Para alocar dinheiro na reserva, cadastre uma saída e escolha a meta
+                    “{NOME_RESERVA}”. Esses aportes não entram no cálculo das despesas essenciais.
+                  </p>
+                </div>
+              </div>
+
+              <button type="button" className="fin-primary-button fin-reserve-add" onClick={() => {
+                abrirModal('despesa')
+                setFormulario(atual => ({ ...atual, classificacao: ID_RESERVA, descricao: `Aporte - ${NOME_RESERVA}` }))
+              }}>
+                <Plus size={17} /> Registrar aporte na reserva
+              </button>
             </section>
-          </>}
-
-          {pagina === 'transacoes' && <section className="fin-transactions">
-            <div className="fin-transactions-toolbar">
-              <div className="fin-search"><Search size={19} /><input value={pesquisa} onChange={e => setPesquisa(e.target.value)} placeholder="Buscar por descrição ou categoria..." aria-label="Pesquisar transações" /></div>
-              <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} aria-label="Filtrar por tipo">
-                <option value="todos">Todos os tipos</option><option value="receita">Receitas</option><option value="despesa">Despesas</option>
-              </select>
-              <button type="button" className="fin-primary-button" onClick={abrirLancamento}><Plus size={19} />Lançamento manual</button>
-            </div>
-            <div className="fin-card fin-table-card">
-              <div className="fin-table-heading"><h2>Histórico de transações</h2><span>{transacoesFiltradas.length} registros</span></div>
-              <div className="fin-table-scroll"><table className="fin-table">
-                <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Ações</th></tr></thead>
-                <tbody>{transacoesFiltradas.map(item => {
-                  const tipo = obterTipo(item.tipo)
-                  return <tr key={item.id}>
-                    <td>{dataBrasileira(item.data_lancamento)}</td><td className="fin-description">{item.descricao}</td>
-                    <td><span className="fin-category-badge">{item.categoria || 'Sem categoria'}</span></td>
-                    <td>{tipo === 'receita' ? 'Receita' : tipo === 'despesa' ? 'Despesa' : item.tipo}</td>
-                    <td className={tipo === 'receita' ? 'fin-green' : tipo === 'despesa' ? 'fin-red' : ''}>{tipo === 'despesa' ? '-' : ''}{moeda(Math.abs(Number(item.valor) || 0))}</td>
-                    <td><button type="button" className="fin-delete-button" disabled={excluindoId !== null} title="Excluir transação" aria-label={`Excluir ${item.descricao}`} onClick={() => void excluirLancamento(item)}><Trash2 size={18} /></button></td>
-                  </tr>
-                })}</tbody>
-              </table></div>
-              {transacoesFiltradas.length === 0 && <div className="fin-empty-state">Nenhuma transação encontrada.</div>}
-            </div>
-          </section>}
-
-          {pagina === 'reserva' && <section className="fin-reserve">
-            <div className="fin-card fin-reserve-hero">
-              <div className="fin-reserve-icon"><PiggyBank size={32} /></div>
-              <h2>Sua segurança financeira</h2><p>Planeje uma reserva equivalente a 12 meses de despesas essenciais do consultório.</p>
-              <div className="fin-reserve-target"><span>Meta estimada</span><strong>{reserva.mesesComDados ? moeda(reserva.meta) : 'Sem dados suficientes'}</strong></div>
-            </div>
-            <div className="fin-reserve-grid">
-              <article className="fin-card"><Wallet size={25} /><h3>Despesa essencial média</h3><strong>{moeda(reserva.media)}</strong><p>Média dos meses com despesas essenciais registradas.</p></article>
-              <article className="fin-card"><CalendarDays size={25} /><h3>Meses com registros</h3><strong>{reserva.mesesComDados} de 12</strong><p>A meta é uma estimativa enquanto o histórico estiver incompleto.</p></article>
-              <article className="fin-card"><Landmark size={25} /><h3>Saldo acumulado</h3><strong>Não configurado</strong><p>O controle de aportes e resgates será implementado separadamente.</p></article>
-            </div>
-            <div className="fin-card fin-reserve-info"><ShieldCheck size={23} /><div><h3>Como calculamos sua meta?</h3>
-              <p>Somamos as despesas das categorias essenciais nos últimos 12 meses até o período selecionado. Dividimos pelos meses que possuem registros e multiplicamos por 12.</p>
-              <p>Meses sem lançamentos não são considerados meses com despesa zero. Aportes à reserva não são despesas operacionais.</p>
-            </div></div>
-          </section>}
+          )}
         </main>
       </div>
 
-      {modalAberto && <div className="fin-modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget && !salvando) setModalAberto(false) }}>
-        <div className="fin-modal" role="dialog" aria-modal="true" aria-labelledby="fin-modal-title">
-          <div className="fin-modal-header"><h2 id="fin-modal-title">Lançamento manual</h2>
-            <button type="button" disabled={salvando} onClick={() => setModalAberto(false)} aria-label="Fechar formulário"><X size={22} /></button>
-          </div>
-          <form onSubmit={enviarFormulario}>
-            <div className="fin-type-selector">
-              <button type="button" className={formulario.tipo === 'receita' ? 'active receita' : ''} onClick={() => setFormulario(atual => ({ ...atual, tipo: 'receita', categoria: '' }))}>Entrada</button>
-              <button type="button" className={formulario.tipo === 'despesa' ? 'active despesa' : ''} onClick={() => setFormulario(atual => ({ ...atual, tipo: 'despesa', categoria: '' }))}>Saída</button>
+      {/* ===================== IDEIAS E BUGS ===================== */}
+      <button type="button" className="fin-feedback-tab" onClick={() => setFeedbackAberto(true)}>
+        Ideias e bugs
+      </button>
+
+      {feedbackAberto && (
+        <div className="fin-feedback-overlay" onClick={() => setFeedbackAberto(false)}>
+          <aside className="fin-feedback-panel" onClick={evento => evento.stopPropagation()} aria-label="Ideias e bugs">
+            <div className="fin-modal-header">
+              <h2>Ideias e bugs</h2>
+              <button type="button" onClick={() => setFeedbackAberto(false)} aria-label="Fechar"><X size={20} /></button>
             </div>
-            <div className="fin-form-grid">
-              <label>Valor *<input type="number" min="0.01" step="0.01" required value={formulario.valor} onChange={e => setFormulario(atual => ({ ...atual, valor: e.target.value }))} placeholder="0,00" /></label>
-              <label>Data *<input type="date" required value={formulario.data} onChange={e => setFormulario(atual => ({ ...atual, data: e.target.value }))} /></label>
-            </div>
-            <label className="fin-form-field">Descrição *<input required maxLength={150} value={formulario.descricao} onChange={e => setFormulario(atual => ({ ...atual, descricao: e.target.value }))} placeholder="Descreva a transação" /></label>
-            <label className="fin-form-field">Categoria *<select required value={formulario.categoria} onChange={e => setFormulario(atual => ({ ...atual, categoria: e.target.value }))}>
-              <option value="">Selecione uma categoria</option>
-              {(formulario.tipo === 'receita' ? CATEGORIAS_RECEITAS : CATEGORIAS_DESPESAS).map(categoria => <option key={categoria} value={categoria}>{categoria}</option>)}
-            </select></label>
-            <div className="fin-form-note"><ClipboardList size={19} /><p>O lançamento será vinculado à sua conta profissional e aparecerá nos indicadores.</p></div>
-            {erro && <div className="fin-error" role="alert">{erro}</div>}
-            <div className="fin-modal-actions">
-              <button type="button" className="fin-secondary-button" disabled={salvando} onClick={() => setModalAberto(false)}>Cancelar</button>
-              <button type="submit" className="fin-secondary-button" disabled={salvando} onClick={e => {
-                const form = e.currentTarget.form
-                if (form?.checkValidity()) {
-                  e.preventDefault()
-                  void salvarLancamento(true)
-                }
-              }}>Salvar e adicionar outra</button>
-              <button type="submit" className="fin-primary-button" disabled={salvando}>{salvando ? 'Salvando...' : 'Adicionar transação'}</button>
-            </div>
-          </form>
+
+            <form onSubmit={enviarFeedback}>
+              <div className="fin-type-selector fin-feedback-types">
+                <button
+                  type="button"
+                  className={tipoFeedback === 'ideia' ? 'active ideia' : ''}
+                  onClick={() => setTipoFeedback('ideia')}
+                >
+                  <Lightbulb size={15} /> Ideia
+                </button>
+                <button
+                  type="button"
+                  className={tipoFeedback === 'bug' ? 'active bug' : ''}
+                  onClick={() => setTipoFeedback('bug')}
+                >
+                  <Bug size={15} /> Bug
+                </button>
+              </div>
+
+              <label className="fin-form-field">
+                {tipoFeedback === 'ideia' ? 'Conte sua ideia' : 'Descreva o problema'}
+                <textarea
+                  rows={6}
+                  value={mensagemFeedback}
+                  onChange={evento => setMensagemFeedback(evento.target.value)}
+                  placeholder={
+                    tipoFeedback === 'ideia'
+                      ? 'O que ajudaria você no dia a dia?'
+                      : 'O que aconteceu e como reproduzir o erro?'
+                  }
+                />
+              </label>
+
+              {statusFeedback && <p className="fin-feedback-status">{statusFeedback}</p>}
+
+              <button type="submit" className="fin-primary-button fin-full" disabled={enviandoFeedback}>
+                {enviandoFeedback ? 'Enviando...' : 'Enviar'}
+              </button>
+            </form>
+          </aside>
         </div>
-      </div>}
+      )}
+
+      {/* ===================== MODAL LANÇAMENTO MANUAL ===================== */}
+      {modalAberto && (
+        <div className="fin-modal-overlay" onClick={fecharModal}>
+          <div
+            className="fin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="fin-modal-titulo"
+            onClick={evento => evento.stopPropagation()}
+          >
+            <div className="fin-modal-header">
+              <h2 id="fin-modal-titulo">Lançamento manual</h2>
+              <button type="button" onClick={fecharModal} aria-label="Fechar"><X size={20} /></button>
+            </div>
+
+            <form onSubmit={salvarLancamento} noValidate>
+              <div className="fin-type-selector">
+                <button
+                  type="button"
+                  className={formulario.tipo === 'receita' ? 'active receita' : ''}
+                  onClick={() => alterarTipoFormulario('receita')}
+                >
+                  Entrada
+                </button>
+                <button
+                  type="button"
+                  className={formulario.tipo === 'despesa' ? 'active despesa' : ''}
+                  onClick={() => alterarTipoFormulario('despesa')}
+                >
+                  Saída
+                </button>
+              </div>
+
+              <div className="fin-form-grid">
+                <label>
+                  <span>Valor <em>*</em></span>
+                  <input
+                    inputMode="numeric"
+                    value={formatarCentavos(formulario.valorCentavos)}
+                    onChange={evento => alterarValor(evento.target.value)}
+                    aria-label="Valor"
+                  />
+                </label>
+
+                <label>
+                  <span>Data <em>*</em></span>
+                  <input
+                    type="date"
+                    value={formulario.data}
+                    onChange={evento => setFormulario(atual => ({ ...atual, data: evento.target.value }))}
+                  />
+                </label>
+              </div>
+
+              <label className="fin-form-field">
+                <span>Descrição <em>*</em></span>
+                <input
+                  value={formulario.descricao}
+                  maxLength={120}
+                  placeholder="Descreva a transação"
+                  onChange={evento => setFormulario(atual => ({ ...atual, descricao: evento.target.value }))}
+                />
+              </label>
+
+              <div className="fin-form-field">
+                <span>Categoria</span>
+                <div className="fin-category-picker">
+                  <input
+                    value={buscaCategoria}
+                    placeholder="Buscar ou criar categoria..."
+                    onFocus={() => setListaCategoriasAberta(true)}
+                    onBlur={() => window.setTimeout(() => setListaCategoriasAberta(false), 150)}
+                    onChange={evento => {
+                      setBuscaCategoria(evento.target.value)
+                      setFormulario(atual => ({ ...atual, categoria: '' }))
+                      setListaCategoriasAberta(true)
+                    }}
+                    onKeyDown={evento => {
+                      if (evento.key === 'Enter') {
+                        evento.preventDefault()
+                        if (opcoesCategoria.podeCriar) criarCategoria()
+                        else if (opcoesCategoria.filtradas[0]) escolherCategoria(opcoesCategoria.filtradas[0])
+                      }
+                    }}
+                  />
+
+                  {listaCategoriasAberta && (
+                    <div className="fin-category-options">
+                      {opcoesCategoria.filtradas.map(nome => (
+                        <button
+                          key={nome}
+                          type="button"
+                          className={formulario.categoria === nome ? 'selected' : ''}
+                          onMouseDown={evento => evento.preventDefault()}
+                          onClick={() => escolherCategoria(nome)}
+                        >
+                          {nome}
+                          {formulario.categoria === nome && <Check size={14} />}
+                        </button>
+                      ))}
+
+                      {opcoesCategoria.podeCriar && (
+                        <button
+                          type="button"
+                          className="fin-category-create"
+                          onMouseDown={evento => evento.preventDefault()}
+                          onClick={criarCategoria}
+                        >
+                          <Plus size={14} /> Criar “{buscaCategoria.trim()}”
+                        </button>
+                      )}
+
+                      {!opcoesCategoria.filtradas.length && !opcoesCategoria.podeCriar && (
+                        <div className="fin-category-empty">Digite para criar uma categoria.</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {formulario.tipo === 'despesa' && (
+                <>
+                  <div className="fin-form-field">
+                    <span>Meta</span>
+                    <div className="fin-goal-chips">
+                      {METAS_DESPESA.map(meta => {
+                        const ativo = formulario.classificacao === meta.id
+                        return (
+                          <button
+                            key={meta.id || 'sem-meta'}
+                            type="button"
+                            className={`fin-goal-chip ${ativo ? 'active' : ''}`}
+                            onClick={() => setFormulario(atual => ({ ...atual, classificacao: meta.id }))}
+                            aria-pressed={ativo}
+                          >
+                            {meta.cor ? <i style={{ background: meta.cor }} /> : ativo ? <Check size={13} /> : null}
+                            {meta.nome}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={`fin-recurrence ${formulario.recorrente ? 'active' : ''}`}>
+                    <label className="fin-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={formulario.recorrente}
+                        onChange={evento =>
+                          setFormulario(atual => ({
+                            ...atual,
+                            recorrente: evento.target.checked,
+                            recorrenciaFim: evento.target.checked ? atual.recorrenciaFim : ''
+                          }))
+                        }
+                      />
+                      <span>
+                        <strong><Repeat size={13} /> Despesa recorrente</strong>
+                        <small>Repete todo mês no mesmo dia (ex.: aluguel)</small>
+                      </span>
+                    </label>
+
+                    {formulario.recorrente && (
+                      <div className="fin-recurrence-end">
+                        <label>
+                          <span>Repetir até <em>*</em></span>
+                          <input
+                            type="date"
+                            min={formulario.data}
+                            value={formulario.recorrenciaFim}
+                            onChange={evento =>
+                              setFormulario(atual => ({ ...atual, recorrenciaFim: evento.target.value }))
+                            }
+                          />
+                        </label>
+                        <p>
+                          {datasRecorrencia.length
+                            ? `Serão criados ${datasRecorrencia.length} lançamento(s) mensais${
+                                datasRecorrencia.length === MAX_RECORRENCIAS ? ' (limite máximo)' : ''
+                              }.`
+                            : 'Selecione uma data final posterior à data do lançamento.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                className={`fin-details-toggle ${detalhesAbertos ? 'open' : ''}`}
+                onClick={() => setDetalhesAbertos(atual => !atual)}
+                aria-expanded={detalhesAbertos}
+              >
+                <ChevronRight size={16} />
+                <span>
+                  <strong>Inserir detalhes</strong>
+                  <small>Conta, mês de referência, observações e contabilização</small>
+                </span>
+              </button>
+
+              {detalhesAbertos && (
+                <div className="fin-details">
+                  <div className="fin-form-grid">
+                    <label>
+                      <span>Conta</span>
+                      <input
+                        value={formulario.conta}
+                        placeholder="Ex.: Conta PJ"
+                        onChange={evento => setFormulario(atual => ({ ...atual, conta: evento.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Mês de referência</span>
+                      <input
+                        type="month"
+                        value={formulario.mesReferencia}
+                        onChange={evento => setFormulario(atual => ({ ...atual, mesReferencia: evento.target.value }))}
+                      />
+                    </label>
+                  </div>
+
+                  <label className="fin-form-field">
+                    <span>Observações</span>
+                    <textarea
+                      rows={3}
+                      value={formulario.observacoes}
+                      onChange={evento => setFormulario(atual => ({ ...atual, observacoes: evento.target.value }))}
+                    />
+                  </label>
+
+                  <label className="fin-checkbox fin-checkbox-simple">
+                    <input
+                      type="checkbox"
+                      checked={formulario.ocultarRelatorios}
+                      onChange={evento =>
+                        setFormulario(atual => ({ ...atual, ocultarRelatorios: evento.target.checked }))
+                      }
+                    />
+                    <span>Não contabilizar nos relatórios</span>
+                  </label>
+                </div>
+              )}
+
+              {erroFormulario && <div className="fin-error fin-form-error">{erroFormulario}</div>}
+
+              <div className="fin-modal-actions">
+                <button type="button" className="fin-secondary-button" onClick={fecharModal} disabled={salvando}>
+                  Cancelar
+                </button>
+                <button type="submit" className="fin-primary-button" disabled={salvando}>
+                  {salvando ? 'Salvando...' : 'Salvar lançamento'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
